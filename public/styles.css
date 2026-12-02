@@ -43,7 +43,7 @@ h1 { margin: 0; font-size: clamp(22px, 5vw, 28px); line-height: 1.16; letter-spa
 .points-pill { background: var(--blue-soft); color: #1D4669; }
 .version-pill { background: var(--surface-soft); color: var(--muted); }
 .tabs {
-  display: grid; grid-template-columns: repeat(5, minmax(0,1fr)); gap: 5px;
+  display: grid; grid-template-columns: repeat(6, minmax(0,1fr)); gap: 5px;
   padding: 5px; margin: 0 0 16px; border: 1px solid var(--border); border-radius: 14px; background: var(--surface);
 }
 .tab {
@@ -111,7 +111,6 @@ button.day-cell { cursor:pointer; }
 .date-nav { border:1px solid var(--border); border-radius:10px; background:var(--surface); min-height:42px; padding:8px 12px; cursor:pointer; }
 .form-grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:12px; }
 .field { display:grid; gap:5px; min-width:0; }
-.field[hidden] { display:none; }
 .field label { color:var(--muted); font-size:12px; font-weight:650; }
 .field input, .field select {
   width:100%; min-height:43px; padding:9px 10px; border:1px solid #CDBE8B; border-radius:10px;
@@ -216,3 +215,5 @@ th:first-child, td:first-child { text-align:left; }
 .note-history-row{padding:11px 0;border-top:1px solid var(--border)}
 .note-history-row p{margin:5px 0;color:var(--ink);white-space:pre-wrap;overflow-wrap:anywhere}
 @media(max-width:390px){.flask-wrap{gap:12px}.fluid-flask{width:108px;flex-basis:108px}.fluid-total{font-size:24px}}
+
+.daily-save-status { margin: 9px 0 0; color: var(--sage); font-size: 12px; font-weight: 650; }

@@ -192,11 +192,13 @@
       if (!log.exerciseLogged && !(log.sessions || []).length) return null;
       return (log.sessions || []).reduce(function (sum, session) { return sum + (Number(session.activeCalories) || 0); }, 0);
     }
-    return Number.isFinite(log[metric]) ? log[metric] : null;
+    if (log[metric] === null || log[metric] === undefined || log[metric] === "") return null;
+    const value = Number(log[metric]);
+    return Number.isFinite(value) ? value : null;
   }
   function hasEntry(log) {
-    return !!log && (Number.isFinite(log.food) || Number.isFinite(log.move) ||
-      Number.isFinite(log.steps) || Number(log.waterOz) > 0 || !!String(log.notes || "").trim() || log.exerciseLogged === true ||
+    return !!log && (getMetric(log, "food") !== null || getMetric(log, "move") !== null ||
+      getMetric(log, "steps") !== null || Number(log.waterOz) > 0 || !!String(log.notes || "").trim() || log.exerciseLogged === true ||
       !!(log.sessions && log.sessions.length) || !!log.historicalActivityType || log.restDay === true);
   }
   function daysOf(start) { return Array.from({ length: 7 }, function (_, i) { return addDays(start, i); }); }
@@ -246,6 +248,40 @@
     return wrap;
   }
 
+
+  function renderHydration() {
+    app.appendChild(titleBlock("Hydration", "Track water and other beverages separately from your Daily Log."));
+    addFlash(app);
+    const fluidDate = state.ui.fluidDate || today();
+    const fluidLog = state.logs[fluidDate] || {};
+    const waterCard = card("Hydration", "Log water and other beverages for the selected date.");
+    const bottle = Number(state.settings.bottleOz) || 16;
+    const beverageDefs = [{key:"water",label:"Water",color:"#45B8E8"},{key:"dietSoda",label:"Diet soda",color:"#70432F"},{key:"regularSoda",label:"Regular Coke / soda",color:"#A85B2A"},{key:"tea",label:"Tea",color:"#C99554"},{key:"juice",label:"Juice",color:"#F59A23"},{key:"other",label:"Other beverages",color:"#C5A0E8"}];
+    const bev = Object.assign({water:0,dietSoda:0,regularSoda:0,tea:0,juice:0,other:0}, fluidLog.beverages || {});
+    if (!fluidLog.beverages && Number(fluidLog.waterOz)>0) bev.water=Number(fluidLog.waterOz);
+    const fluidTotal = beverageDefs.reduce((n,x)=>n+(Number(bev[x.key])||0),0);
+    const goal = Number(state.settings.fluidGoalOz) || 64;
+    const flaskWrap = node("div","flask-wrap");
+    const flask = document.createElementNS("http://www.w3.org/2000/svg","svg"); flask.setAttribute("viewBox","0 0 140 220"); flask.setAttribute("class","fluid-flask"); flask.setAttribute("role","img"); flask.setAttribute("aria-label",number(fluidTotal)+" ounces of fluids recorded");
+    const defs=document.createElementNS(flask.namespaceURI,"defs"), clip=document.createElementNS(flask.namespaceURI,"clipPath"); clip.setAttribute("id","fluidFlaskClip"); const clipRect=document.createElementNS(flask.namespaceURI,"rect"); clipRect.setAttribute("x","36");clipRect.setAttribute("y","49");clipRect.setAttribute("width","68");clipRect.setAttribute("height","150");clipRect.setAttribute("rx","18");clip.appendChild(clipRect);defs.appendChild(clip);flask.appendChild(defs);
+    const cap=document.createElementNS(flask.namespaceURI,"rect");cap.setAttribute("x","52");cap.setAttribute("y","20");cap.setAttribute("width","36");cap.setAttribute("height","17");cap.setAttribute("rx","4");cap.setAttribute("fill","#91A8B8");flask.appendChild(cap);
+    const neck=document.createElementNS(flask.namespaceURI,"rect");neck.setAttribute("x","47");neck.setAttribute("y","34");neck.setAttribute("width","46");neck.setAttribute("height","15");neck.setAttribute("rx","5");neck.setAttribute("fill","#91A8B8");flask.appendChild(neck);
+    const layers=document.createElementNS(flask.namespaceURI,"g");layers.setAttribute("clip-path","url(#fluidFlaskClip)");let bottom=199;
+    beverageDefs.forEach(def=>{const amount=Number(bev[def.key])||0;if(amount<=0)return;const h=Math.min(150,amount/Math.max(goal,fluidTotal,1)*150);const r=document.createElementNS(flask.namespaceURI,"rect");r.setAttribute("x","36");r.setAttribute("y",String(bottom-h));r.setAttribute("width","68");r.setAttribute("height",String(h+1));r.setAttribute("fill",def.color);layers.appendChild(r);bottom-=h;});flask.appendChild(layers);
+    const outline=document.createElementNS(flask.namespaceURI,"rect");outline.setAttribute("x","36");outline.setAttribute("y","47");outline.setAttribute("width","68");outline.setAttribute("height","154");outline.setAttribute("rx","20");outline.setAttribute("fill","none");outline.setAttribute("stroke","#668DA5");outline.setAttribute("stroke-width","4");flask.appendChild(outline);
+    flaskWrap.append(flask); const fluidStats=node("div","fluid-stats");fluidStats.append(node("div","fluid-total",number(fluidTotal)+" oz"),node("div","hint",number(Math.round(fluidTotal/goal*100))+"% of "+number(goal)+" oz daily reference"));
+    const breakdown=node("div","fluid-breakdown");beverageDefs.forEach(def=>{const line=node("div","fluid-key");const swatch=node("span","fluid-swatch");swatch.style.background=def.color;line.append(swatch,node("span","",def.label),node("strong","",number(bev[def.key])+" oz"));breakdown.appendChild(line);});fluidStats.appendChild(breakdown);flaskWrap.appendChild(fluidStats);waterCard.appendChild(flaskWrap);
+    const fluidDateRow=node("div","date-row");
+    fluidDateRow.append(node("strong","","Fluid date"),datePicker("fluidDate",fluidDate,"Fluid date"));
+    if (fluidDate !== today()) fluidDateRow.appendChild(button("Today","text-button","jump-fluid-today"));
+    waterCard.appendChild(fluidDateRow);
+    const waterForm=form("waterForm","");const waterDate=document.createElement("input");waterDate.type="hidden";waterDate.name="date";waterDate.value=fluidDate;waterForm.appendChild(waterDate);
+    const waterGrid=node("div","form-grid");waterGrid.append(field("Beverage","beverageType","water",{select:true,options:beverageDefs.map(x=>({label:x.label,value:x.key}))}));waterGrid.append(field("Amount (oz)","waterAdd","",{placeholder:"e.g. 8"}));waterForm.appendChild(waterGrid);
+    const waterButtons=node("div","button-row");const addWater=button("Add amount","primary-button");addWater.type="submit";const addBottle=button("Add bottle","secondary-button","add-water-bottle");addBottle.dataset.date=fluidDate;const clearFluids=button("Clear total","text-button","clear-water");clearFluids.dataset.date=fluidDate;waterButtons.append(addWater,addBottle,clearFluids);waterForm.appendChild(waterButtons);waterCard.appendChild(waterForm);
+    waterCard.appendChild(node("p","hint","Add bottle records your configured bottle size for the selected beverage. Clear total removes all beverage entries for this date."));app.appendChild(waterCard);
+
+
+  }
   function renderToday() {
     const date = state.ui.selectedDate;
     const weekStart = monday(date);
@@ -253,7 +289,7 @@
     const log = state.logs[date] || {};
     const totals = weekData(weekStart);
     const foodValue = getMetric(log, "food");
-    app.appendChild(titleBlock("Daily log", fmt(date, { weekday: "long", month: "long", day: "numeric", year: "numeric" }), makeDateActions(date)));
+    app.appendChild(titleBlock("Daily Log", fmt(date, { weekday: "long", month: "long", day: "numeric", year: "numeric" }), makeDateActions(date)));
     addFlash(app);
     const status = node("div", "log-status");
     status.append(node("span", "positive-note", hasEntry(log) ? "This date is logged. You can add more later." : "A partial entry is enough to get started."));
@@ -295,7 +331,10 @@
     noWorkoutLabel.append(noWorkout, node("span", "", "No workout on this date (record 0 Active Calories)"));
     dailyForm.append(noWorkoutLabel);
     const saveDaily = button("Save daily entries", "primary-button"); saveDaily.type = "submit";
-    dailyForm.appendChild(saveDaily); app.appendChild(dailyForm);
+    dailyForm.appendChild(saveDaily);
+    const dailySaveStatus = node("p", "daily-save-status", state.ui.dailySaveAt ? "Saved successfully on this device · " + new Date(state.ui.dailySaveAt).toLocaleString() : "Not saved yet");
+    dailySaveStatus.id = "dailySaveStatus";
+    dailyForm.appendChild(dailySaveStatus); app.appendChild(dailyForm);
 
     const sessions = log.sessions || [];
     const exerciseTotal = getMetric(log, "exercise");
@@ -306,10 +345,7 @@
       sessions.forEach(function (session) {
         const row = node("div", "session-row");
         const details = node("div");
-        const activityLabel = session.activityType === "Cardio" && session.cardioActivity
-          ? "Cardio · " + session.cardioActivity
-          : session.activityType && session.activityType !== "other" ? session.activityType : "";
-        details.append(node("strong", "", session.name || "Workout"), node("small", "", (activityLabel ? activityLabel + " · " : "") + number(session.activeCalories) + " Active Calories" + (session.source === "spreadsheet" ? " · imported daily total" : "")));
+        details.append(node("strong", "", session.name || "Workout"), node("small", "", number(session.activeCalories) + " Active Calories" + (session.source === "spreadsheet" ? " · imported daily total" : "")));
         const remove = button("Remove", "remove", "remove-session");
         remove.dataset.id = session.id; remove.dataset.date = date;
         row.append(details, remove); list.appendChild(row);
@@ -320,16 +356,8 @@
     const workoutDate = document.createElement("input"); workoutDate.type = "hidden"; workoutDate.name = "date"; workoutDate.value = date;
     workoutForm.appendChild(workoutDate);
     const workoutFields = node("div", "form-grid");
-    workoutFields.append(field("Workout name", "name", "", { type: "text", maxlength: 60, placeholder: "e.g., Pilates reformer (optional for Cardio)" }));
-    const activityTypeField = field("Activity type", "activityType", "other", { select: true, options: [{label:"Pilates",value:"Pilates"},{label:"Walking",value:"Walking"},{label:"Strength",value:"Strength"},{label:"Core",value:"Core"},{label:"Mobility",value:"Mobility"},{label:"Cardio",value:"Cardio"},{label:"Other",value:"other"}] });
-    const cardioActivityField = field("Cardio activity", "cardioActivity", "", { select: true, options: [{label:"Choose an activity",value:""},{label:"Swimming",value:"Swimming"},{label:"Elliptical",value:"Elliptical"},{label:"Recumbent Bike",value:"Recumbent Bike"}] });
-    cardioActivityField.hidden = true;
-    activityTypeField.querySelector("select").addEventListener("change", function () {
-      const isCardio = this.value === "Cardio";
-      cardioActivityField.hidden = !isCardio;
-      cardioActivityField.querySelector("select").required = isCardio;
-    });
-    workoutFields.append(activityTypeField, cardioActivityField);
+    workoutFields.append(field("Workout", "name", "", { type: "text", maxlength: 60, placeholder: "e.g., Pilates reformer" }));
+    workoutFields.append(field("Activity type", "activityType", "other", { select: true, options: [{label:"Pilates",value:"Pilates"},{label:"Walking",value:"Walking"},{label:"Strength",value:"Strength"},{label:"Core",value:"Core"},{label:"Mobility",value:"Mobility"},{label:"Other",value:"other"}] }));
     workoutFields.append(field("Active Calories", "activeCalories", "", { placeholder: "From workout details" }));
     workoutFields.append(field("Minutes", "minutes", "", { placeholder: "Optional duration" }));
     workoutForm.appendChild(workoutFields);
@@ -337,34 +365,6 @@
     workoutForm.appendChild(addWorkout); workoutCard.appendChild(workoutForm);
     workoutCard.appendChild(node("p", "hint", "Move is the all-day Active Calories total. Exercise is workout-only and kept separate."));
     app.appendChild(workoutCard);
-
-    const fluidDate = state.ui.fluidDate || today();
-    const fluidLog = state.logs[fluidDate] || {};
-    const waterCard = card("Fluids", "Log today's water and other drinks independently of the selected daily-log date.");
-    const bottle = Number(state.settings.bottleOz) || 16;
-    const beverageDefs = [{key:"water",label:"Water",color:"#45B8E8"},{key:"dietSoda",label:"Diet soda",color:"#70432F"},{key:"tea",label:"Tea",color:"#C99554"},{key:"juice",label:"Juice",color:"#F59A23"},{key:"other",label:"Other beverages",color:"#C5A0E8"}];
-    const bev = Object.assign({water:0,dietSoda:0,tea:0,juice:0,other:0}, fluidLog.beverages || {});
-    if (!fluidLog.beverages && Number(fluidLog.waterOz)>0) bev.water=Number(fluidLog.waterOz);
-    const fluidTotal = beverageDefs.reduce((n,x)=>n+(Number(bev[x.key])||0),0);
-    const goal = Number(state.settings.fluidGoalOz) || 64;
-    const flaskWrap = node("div","flask-wrap");
-    const flask = document.createElementNS("http://www.w3.org/2000/svg","svg"); flask.setAttribute("viewBox","0 0 140 220"); flask.setAttribute("class","fluid-flask"); flask.setAttribute("role","img"); flask.setAttribute("aria-label",number(fluidTotal)+" ounces of fluids recorded");
-    const defs=document.createElementNS(flask.namespaceURI,"defs"), clip=document.createElementNS(flask.namespaceURI,"clipPath"); clip.setAttribute("id","fluidFlaskClip"); const clipRect=document.createElementNS(flask.namespaceURI,"rect"); clipRect.setAttribute("x","36");clipRect.setAttribute("y","49");clipRect.setAttribute("width","68");clipRect.setAttribute("height","150");clipRect.setAttribute("rx","18");clip.appendChild(clipRect);defs.appendChild(clip);flask.appendChild(defs);
-    const cap=document.createElementNS(flask.namespaceURI,"rect");cap.setAttribute("x","52");cap.setAttribute("y","20");cap.setAttribute("width","36");cap.setAttribute("height","17");cap.setAttribute("rx","4");cap.setAttribute("fill","#91A8B8");flask.appendChild(cap);
-    const neck=document.createElementNS(flask.namespaceURI,"rect");neck.setAttribute("x","47");neck.setAttribute("y","34");neck.setAttribute("width","46");neck.setAttribute("height","15");neck.setAttribute("rx","5");neck.setAttribute("fill","#91A8B8");flask.appendChild(neck);
-    const layers=document.createElementNS(flask.namespaceURI,"g");layers.setAttribute("clip-path","url(#fluidFlaskClip)");let bottom=199;
-    beverageDefs.forEach(def=>{const amount=Number(bev[def.key])||0;if(amount<=0)return;const h=Math.min(150,amount/Math.max(goal,fluidTotal,1)*150);const r=document.createElementNS(flask.namespaceURI,"rect");r.setAttribute("x","36");r.setAttribute("y",String(bottom-h));r.setAttribute("width","68");r.setAttribute("height",String(h+1));r.setAttribute("fill",def.color);layers.appendChild(r);bottom-=h;});flask.appendChild(layers);
-    const outline=document.createElementNS(flask.namespaceURI,"rect");outline.setAttribute("x","36");outline.setAttribute("y","47");outline.setAttribute("width","68");outline.setAttribute("height","154");outline.setAttribute("rx","20");outline.setAttribute("fill","none");outline.setAttribute("stroke","#668DA5");outline.setAttribute("stroke-width","4");flask.appendChild(outline);
-    flaskWrap.append(flask); const fluidStats=node("div","fluid-stats");fluidStats.append(node("div","fluid-total",number(fluidTotal)+" oz"),node("div","hint",number(Math.round(fluidTotal/goal*100))+"% of "+number(goal)+" oz daily reference"));
-    const breakdown=node("div","fluid-breakdown");beverageDefs.forEach(def=>{const line=node("div","fluid-key");const swatch=node("span","fluid-swatch");swatch.style.background=def.color;line.append(swatch,node("span","",def.label),node("strong","",number(bev[def.key])+" oz"));breakdown.appendChild(line);});fluidStats.appendChild(breakdown);flaskWrap.appendChild(fluidStats);waterCard.appendChild(flaskWrap);
-    const fluidDateRow=node("div","date-row");
-    fluidDateRow.append(node("strong","","Fluid date"),datePicker("fluidDate",fluidDate,"Fluid date"));
-    if (fluidDate !== today()) fluidDateRow.appendChild(button("Today","text-button","jump-fluid-today"));
-    waterCard.appendChild(fluidDateRow);
-    const waterForm=form("waterForm","");const waterDate=document.createElement("input");waterDate.type="hidden";waterDate.name="date";waterDate.value=fluidDate;waterForm.appendChild(waterDate);
-    const waterGrid=node("div","form-grid");waterGrid.append(field("Beverage","beverageType","water",{select:true,options:beverageDefs.map(x=>({label:x.label,value:x.key}))}));waterGrid.append(field("Amount (oz)","waterAdd","",{placeholder:"e.g. 8"}));waterForm.appendChild(waterGrid);
-    const waterButtons=node("div","button-row");const addWater=button("Add amount","primary-button");addWater.type="submit";const addBottle=button("Add bottle","secondary-button","add-water-bottle");addBottle.dataset.date=fluidDate;const clearFluids=button("Clear total","text-button","clear-water");clearFluids.dataset.date=fluidDate;waterButtons.append(addWater,addBottle,clearFluids);waterForm.appendChild(waterButtons);waterCard.appendChild(waterForm);
-    waterCard.appendChild(node("p","hint","Add bottle records your configured bottle size for the selected beverage. Clear total removes all beverage entries for this date."));app.appendChild(waterCard);
 
     const notesCard = card("Daily notes & recovery", "Optional observations: energy, sleep, soreness, Pilates, water retention, or a planned rest day.");
     const notesForm = form("notesForm", "");
@@ -897,7 +897,7 @@
     const points = document.getElementById("logPoints");
     points.textContent = state.settings.logPoints.length + " log point" + (state.settings.logPoints.length === 1 ? "" : "s");
     app.replaceChildren();
-    const pages = { today: renderToday, review: renderReview, weight: renderWeight, measurements: renderMeasurements, more: renderMore };
+    const pages = { today: renderToday, hydration: renderHydration, review: renderReview, weight: renderWeight, measurements: renderMeasurements, more: renderMore };
     (pages[state.ui.view] || renderToday)();
     const status = document.getElementById("saveStatus");
     if (status) status.textContent = syncLabel();
@@ -909,6 +909,8 @@
   function updateSyncLabel() {
     const badge = document.getElementById("saveStatus");
     if (badge) badge.textContent = syncLabel();
+    const dailyStatus = document.getElementById("dailySaveStatus");
+    if (dailyStatus && state.ui.dailySaveAt) dailyStatus.textContent = "Saved successfully on this device · " + new Date(state.ui.dailySaveAt).toLocaleString() + (supportsRemoteSync() ? " · " + (syncStatus === "synced" ? "synced across devices" : syncStatus === "error" || syncStatus === "offline" ? "sync pending" : "syncing across devices") : "");
     const footer = document.getElementById("syncFooter");
     if (footer) footer.textContent = supportsRemoteSync() ? "Changes sync across devices when online." : "Entries save on this device only.";
   }
@@ -1141,14 +1143,17 @@
   }
 
   function addFluid(date, beverage, amount) {
-    const allowed=["water","dietSoda","tea","juice","other"];
+    const allowed=["water","dietSoda","regularSoda","tea","juice","other"];
     if(!allowed.includes(beverage)||!Number.isFinite(amount)||amount<=0){notify("Choose a beverage and enter a positive amount.");return;}
-    const log=state.logs[date]||{sessions:[]};const legacyWater=!log.beverages?(Number(log.waterOz)||0):0;log.beverages=Object.assign({water:legacyWater,dietSoda:0,tea:0,juice:0,other:0},log.beverages||{});
+    const log=state.logs[date]||{sessions:[]};const legacyWater=!log.beverages?(Number(log.waterOz)||0):0;log.beverages=Object.assign({water:legacyWater,dietSoda:0,regularSoda:0,tea:0,juice:0,other:0},log.beverages||{});
     log.beverages[beverage]=(Number(log.beverages[beverage])||0)+amount;
     log.waterOz=Object.values(log.beverages).reduce((n,v)=>n+(Number(v)||0),0);
-    state.logs[date]=log;awardPoint();save();render();notify(number(amount)+" oz added to "+({water:"water",dietSoda:"diet soda",tea:"tea",juice:"juice",other:"other beverages"}[beverage])+".");
+    state.logs[date]=log;awardPoint();save();render();notify(number(amount)+" oz added to "+({water:"water",dietSoda:"diet soda",regularSoda:"regular soda",tea:"tea",juice:"juice",other:"other beverages"}[beverage])+".");
   }
   async function submitDaily(f) {
+    const statusNode = document.getElementById("dailySaveStatus");
+    if (statusNode) statusNode.textContent = "Saving…";
+    await new Promise(function (resolve) { requestAnimationFrame(resolve); });
     const date = f.elements.date.value;
     const current = state.logs[date] || { sessions: [] };
     const next = Object.assign({}, current);
@@ -1162,21 +1167,22 @@
     else if (!next.sessions.length) { next.noWorkout = false; next.exerciseLogged = false; }
     if (hasEntry(next)) { state.logs[date] = next; awardPoint(); }
     else delete state.logs[date];
+    state.ui.dailySaveAt = Date.now();
+    if (!persistLocal()) { const status = document.getElementById("dailySaveStatus"); if (status) status.textContent = "Save failed. Your entry was not confirmed as saved. Please try again."; notify("Could not save this entry on this device. Please try again."); return; }
     save(); render();
     if (hasEntry(next)) await syncReminder(today());
+    const savedNode = document.getElementById("dailySaveStatus");
+    if (savedNode) savedNode.textContent = "Saved successfully on this device · " + new Date(state.ui.dailySaveAt).toLocaleString() + (supportsRemoteSync() ? " · syncing across devices when online" : "");
     notify("Saved. Add another entry whenever you’re ready.");
   }
   async function submitWorkout(f) {
     const date = f.elements.date.value;
-    const activityType = String(f.elements.activityType.value || "other");
-    const cardioActivity = activityType === "Cardio" ? String(f.elements.cardioActivity.value || "") : "";
-    const name = f.elements.name.value.trim() || (activityType === "Cardio" ? cardioActivity : "");
+    const name = f.elements.name.value.trim();
     const raw = String(f.elements.activeCalories.value).trim();
-    if (activityType === "Cardio" && !cardioActivity) { notify("Choose Swimming, Elliptical, or Recumbent Bike for this Cardio session."); return; }
     if (!name || raw === "" || !Number.isFinite(Number(raw))) { notify("Enter the workout name and its Active Calories."); return; }
     const log = state.logs[date] || { sessions: [] };
     log.sessions = log.sessions || [];
-    log.sessions.push({ id: randomId(), name: name, activityType: activityType, cardioActivity: cardioActivity || undefined, minutes: Math.max(0, Number(f.elements.minutes.value) || 0), activeCalories: Number(raw), source: "manual" });
+    log.sessions.push({ id: randomId(), name: name, activityType: String(f.elements.activityType.value || "other"), minutes: Math.max(0, Number(f.elements.minutes.value) || 0), activeCalories: Number(raw), source: "manual" });
     log.exerciseLogged = true; log.noWorkout = false; state.logs[date] = log;
     awardPoint(); save(); render();
     await syncReminder(today());
@@ -1247,7 +1253,7 @@
   }
   function downloadCSV() {
     const rows=[["Date","Food Calories","Move Active Calories","Exercise Active Calories","Steps","Water oz","Workout minutes","Workout types","Notes","Rest day"]];
-    Object.keys(state.logs).sort().forEach(date=>{const l=state.logs[date]||{}, sessions=l.sessions||[];rows.push([date,l.food??"",l.move??"",sessions.reduce((a,x)=>a+(Number(x.activeCalories)||0),0),l.steps??"",l.waterOz??"",sessions.reduce((a,x)=>a+(Number(x.minutes)||0),0),sessions.map(x=>x.activityType==="Cardio"&&x.cardioActivity?"Cardio · "+x.cardioActivity:x.activityType||x.name||"Workout").join("; "),l.notes||"",l.restDay?"Yes":"No"]);});
+    Object.keys(state.logs).sort().forEach(date=>{const l=state.logs[date]||{}, sessions=l.sessions||[];rows.push([date,l.food??"",l.move??"",sessions.reduce((a,x)=>a+(Number(x.activeCalories)||0),0),l.steps??"",l.waterOz??"",sessions.reduce((a,x)=>a+(Number(x.minutes)||0),0),sessions.map(x=>x.activityType||x.name||"Workout").join("; "),l.notes||"",l.restDay?"Yes":"No"]);});
     const csv=rows.map(r=>r.map(v=>{let x=String(v??"");if(/^[=+@\-]/.test(x))x="'"+x;return '"'+x.replace(/"/g,'""')+'"';}).join(",")).join("\r\n");
     const blob=new Blob(["\ufeff"+csv],{type:"text/csv;charset=utf-8"});const url=URL.createObjectURL(blob);const a=node("a");a.href=url;a.download="tonis-tracker-history-"+today()+".csv";a.click();URL.revokeObjectURL(url);notify("CSV export downloaded.");
   }
@@ -1449,8 +1455,8 @@
   state.settings.fluidGoalOz = Number(state.settings.fluidGoalOz) || 64;
   state.ui.reviewPeriod = state.ui.reviewPeriod || "week";
   state.ui = state.ui || {};
-  state.ui.view = "today";
-  state.ui.selectedDate = addDays(today(), -1);
+  state.ui.view = ["today","hydration","review","weight","measurements","more"].includes(state.ui.view) ? state.ui.view : "today";
+  state.ui.selectedDate = state.ui.selectedDate || addDays(today(), -1);
   state.ui.fluidDate = today();
   state.ui.reviewWeek = state.ui.reviewWeek || monday(today());
   state.ui.weightDate = state.ui.weightDate || monday(today());

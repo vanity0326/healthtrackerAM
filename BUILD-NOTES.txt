@@ -1,27 +1,12 @@
-Version 7.0.0 — source changes prepared; build on hold
+Version 8.0.0 — focused navigation and logging update
 
-- Based on the supplied Health Tracker 6.0.1 source package (deployment notes referenced 6.0.1.1).
-- Added Cardio to the Health Tracker exercise activity types.
-- Cardio sessions can be categorized as Swimming, Elliptical, or Recumbent Bike.
-- Saved the Cardio subtype with the existing session record; included it in session details and CSV export.
-- Kept the existing log, history, backup, and sync structures in place; no historical records are migrated or rewritten.
-- Kept the Exercise Planner and its PT rotation out of scope.
-- Build status: on hold. No build, tests, ZIP packaging, or deployment performed for this change.
+- Renamed the Today tab to Daily Log. The Daily Log continues to default to the previous day and preserves selectable historical dates.
+- Added an in-form save confirmation beneath Save daily entries, including the last successful local-save time and the current remote-sync state when remote sync is available. Local save failure is surfaced instead of claiming success.
+- Moved the existing fluid tracker to a dedicated Hydration tab. The fluid date remains independent of the Daily Log date. Existing beverage records remain in the same dated log structure; no historical records are migrated or deleted.
+- Added Regular Coke / soda as a separate beverage category from Diet soda, with a caramel-brown flask color.
+- Hardened weekly metric reads to recognize numeric values stored as either numbers or numeric strings, preventing valid food totals from being omitted from weekly progress.
+- Updated service-worker cache identity to Version 8.0.0.
 
-Version 6.0.1 — consolidated release
+Preserved: existing Review, Weight, Measures, More/settings, backup/restore, historical data, and cross-device sync data structure.
 
-- Implemented working Add amount, Add bottle, and Clear total actions for fluid tracking.
-- Added beverage categories and stacked flask visualization: water (blue), diet soda (dark brown), tea (light brown), juice (orange), and other beverages (light purple).
-- Fluid amount and bottle size are recorded in ounces; bottle size and daily reference amount are configurable in More > Water settings.
-- Legacy V5 waterOz entries are preserved and carried forward as water when a new beverage is added.
-- Added daily notes save handling and Notes History to Progress Review.
-- Moved the consistency calendar to the first metric/card on Progress Review; dates can be opened for editing.
-- Clear total confirms before removing the selected date's beverage entries. Other daily records remain intact.
-- Live Netlify deployment is not modified by this source package.
-
-Validation: JavaScript syntax check and ZIP integrity check performed. Browser end-to-end interaction testing was not available in this environment; test with a copy of your existing data before deployment.
-
-Release identity: package version 6.0.1; visible app version 6.0; service-worker cache daily-tracker-shell-v6-0-0.
-
-
-Version 6.0.1 update: Fluid tracking has its own date selector, defaulting to the current local date, independent of the daily log date (which defaults to yesterday). Existing entries are not moved.
+Validation: JavaScript syntax check and ZIP integrity check performed. Automated browser end-to-end testing and live deployment were not performed. The live website is unchanged.
