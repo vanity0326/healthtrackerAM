@@ -27,6 +27,7 @@
   let syncTimer = null;
   let syncInFlight = false;
   let syncQueued = false;
+  let syncErrorDetail = "";
   let appReady = false;
   const SYNC_URL = "/api/data";
 
@@ -200,6 +201,14 @@
     return !!log && (getMetric(log, "food") !== null || getMetric(log, "move") !== null ||
       getMetric(log, "steps") !== null || Number(log.waterOz) > 0 || !!String(log.notes || "").trim() || log.exerciseLogged === true ||
       !!(log.sessions && log.sessions.length) || !!log.historicalActivityType || log.restDay === true);
+  }
+  // A green consistency day means all four core Daily Log metrics were explicitly recorded.
+  // Numeric zero is a valid saved value; blank/missing values are not. Exercise zero is
+  // represented by the explicit no-workout/exerciseLogged flag.
+  function hasAllCoreMetrics(log) {
+    return !!log && ["food", "move", "exercise", "steps"].every(function (metric) {
+      return getMetric(log, metric) !== null;
+    });
   }
   function daysOf(start) { return Array.from({ length: 7 }, function (_, i) { return addDays(start, i); }); }
   function weekData(start) {
@@ -423,8 +432,8 @@
     const rangeStart = (state.ui.reviewPeriod === "7" || state.ui.reviewPeriod === "30") ? addDays(today(), -(Number(state.ui.reviewPeriod)-1)) : (state.ui.reviewPeriod === "month" ? today().slice(0,7)+"-01" : start);
     const rangeEnd = state.ui.reviewPeriod === "week" || !state.ui.reviewPeriod ? addDays(start,6) : today();
     const dates = []; for (let d=rangeStart; d<=rangeEnd; d=addDays(d,1)) dates.push(d);
-    const consistency = card("Consistency calendar", "Your recorded days across activity, fluids, notes, weigh-ins, and measurements. Rest days are recognized, not penalized.");
-    const cal = node("div","day-strip"); dates.slice(-35).forEach(d=>{const l=state.logs[d]||{};const marked=hasEntry(l)||!!state.weighIns[d]||state.measurements.some(m=>m.date===d);const cell=button(fmt(d,{month:"numeric",day:"numeric"}),"day-cell "+(marked?"recorded":"empty"),"edit-date");cell.dataset.date=d;cell.appendChild(node("span","dow",shortDay(d)));cal.appendChild(cell);}); consistency.appendChild(cal);app.appendChild(consistency);
+    const consistency = card("Consistency calendar", "Green means all four core Daily Log metrics—Food, Exercise, Move, and Steps—have saved entries. An explicitly recorded zero counts. Hydration, notes, weight, and measurements do not count.");
+    const cal = node("div","day-strip"); dates.slice(-35).forEach(d=>{const l=state.logs[d]||{};const marked=hasAllCoreMetrics(l);const cell=button(fmt(d,{month:"numeric",day:"numeric"}),"day-cell "+(marked?"recorded":"empty"),"edit-date");cell.dataset.date=d;cell.appendChild(node("span","dow",shortDay(d)));cal.appendChild(cell);}); consistency.appendChild(cal);app.appendChild(consistency);
     const c = card(state.ui.reviewPeriod === "week" ? "Progress this week" : "Calendar-week snapshot", "Calendar-week totals are shown here; the dashboard below follows your selected review period. Missing entries are not zero.");
     reviewMetric(c, "Food", "food", targets.food, "calories", start);
     reviewMetric(c, "Move", "move", targets.move, "calories", start);
@@ -904,13 +913,17 @@
   }
   function syncLabel() {
     if (!supportsRemoteSync()) return "Saved on this device";
+    if (syncStatus === "retrying" && state._sync && state._sync.lastSyncedAt) return "Last synced across devices · connection retrying";
     return ({ loading: "Connecting…", syncing: "Syncing…", synced: "Synced across devices", offline: "Saved here · will sync when online", error: "Saved here · sync unavailable" })[syncStatus] || "Saved on this device";
   }
   function updateSyncLabel() {
     const badge = document.getElementById("saveStatus");
-    if (badge) badge.textContent = syncLabel();
+    if (badge) { badge.textContent = syncLabel(); badge.title = syncErrorDetail ? "Most recent sync check: " + syncErrorDetail : ""; }
     const dailyStatus = document.getElementById("dailySaveStatus");
-    if (dailyStatus && state.ui.dailySaveAt) dailyStatus.textContent = "Saved successfully on this device · " + new Date(state.ui.dailySaveAt).toLocaleString() + (supportsRemoteSync() ? " · " + (syncStatus === "synced" ? "synced across devices" : syncStatus === "error" || syncStatus === "offline" ? "sync pending" : "syncing across devices") : "");
+    if (dailyStatus && state.ui.dailySaveAt) {
+      const syncText = !supportsRemoteSync() ? "" : syncStatus === "synced" ? " · synced across devices" : syncStatus === "retrying" && state._sync && state._sync.lastSyncedAt ? " · last sync succeeded; connection retrying" : syncStatus === "error" || syncStatus === "offline" ? " · sync pending" : " · syncing across devices";
+      dailyStatus.textContent = "Saved successfully on this device · " + new Date(state.ui.dailySaveAt).toLocaleString() + syncText;
+    }
     const footer = document.getElementById("syncFooter");
     if (footer) footer.textContent = supportsRemoteSync() ? "Changes sync across devices when online." : "Entries save on this device only.";
   }
@@ -1051,6 +1064,8 @@
         clearDirtyChanges();
         lastSharedState = copy(savedShared);
         syncStatus = "synced";
+        syncErrorDetail = "";
+        state._sync.lastSyncedAt = Date.now();
         updateSyncLabel();
       } else {
         state._sync.dirty = true;
@@ -1087,6 +1102,8 @@
           lastSharedState = copy(sharedState());
           persistLocal();
           syncStatus = "synced";
+          syncErrorDetail = "";
+          state._sync.lastSyncedAt = Date.now();
           updateSyncLabel();
           if (refreshView) render();
         }
@@ -1098,8 +1115,12 @@
         }
         await putSharedState(sharedState());
       }
-    } catch {
-      syncStatus = navigator.onLine ? "error" : "offline";
+    } catch (error) {
+      syncErrorDetail = error && error.message ? error.message : "Unknown synchronization error";
+      const hasUnsyncedChanges = !!(state._sync && state._sync.dirty) || hasDirtyChanges();
+      if (!navigator.onLine) syncStatus = "offline";
+      else if (hasUnsyncedChanges || !(state._sync && state._sync.lastSyncedAt)) syncStatus = "error";
+      else syncStatus = "retrying";
       updateSyncLabel();
     } finally {
       syncInFlight = false;
@@ -1453,12 +1474,16 @@
   state.settings.importSummary = state.settings.importSummary || copy(seed.importSummary || {});
   state.settings.bottleOz = Number(state.settings.bottleOz) || 16;
   state.settings.fluidGoalOz = Number(state.settings.fluidGoalOz) || 64;
-  state.ui.reviewPeriod = state.ui.reviewPeriod || "week";
+  // Start each new app session on the current calendar week. The selector remains
+  // available for other review periods until the next app launch.
+  state.ui.reviewPeriod = "week";
   state.ui = state.ui || {};
   state.ui.view = ["today","hydration","review","weight","measurements","more"].includes(state.ui.view) ? state.ui.view : "today";
   state.ui.selectedDate = state.ui.selectedDate || addDays(today(), -1);
   state.ui.fluidDate = today();
-  state.ui.reviewWeek = state.ui.reviewWeek || monday(today());
+  // Always open Review on the current Monday–Sunday week after a fresh app launch.
+  // In-session week navigation remains available and is not interrupted.
+  state.ui.reviewWeek = monday(today());
   state.ui.weightDate = state.ui.weightDate || monday(today());
   state.ui.measurementMonth = state.ui.measurementMonth || monthString(today());
   state.ui.measurementTypeFormOpen = !!state.ui.measurementTypeFormOpen;

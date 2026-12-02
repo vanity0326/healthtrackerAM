@@ -1,12 +1,9 @@
-Version 8.0.0 — focused navigation and logging update
+Version 9.0.0 — current-week, consistency, and synchronization-status correction
 
-- Renamed the Today tab to Daily Log. The Daily Log continues to default to the previous day and preserves selectable historical dates.
-- Added an in-form save confirmation beneath Save daily entries, including the last successful local-save time and the current remote-sync state when remote sync is available. Local save failure is surfaced instead of claiming success.
-- Moved the existing fluid tracker to a dedicated Hydration tab. The fluid date remains independent of the Daily Log date. Existing beverage records remain in the same dated log structure; no historical records are migrated or deleted.
-- Added Regular Coke / soda as a separate beverage category from Diet soda, with a caramel-brown flask color.
-- Hardened weekly metric reads to recognize numeric values stored as either numbers or numeric strings, preventing valid food totals from being omitted from weekly progress.
-- Updated service-worker cache identity to Version 8.0.0.
+- Review now initializes to the current Monday–Sunday calendar week on app launch. Previous/next week navigation remains available during the session.
+- Consistency calendar green status now requires an actual saved entry for all four core Daily Log metrics: Food, Exercise, Move, and Steps. Explicit numeric zero counts as an entry. For Exercise, an explicitly saved no-workout/rest-day record counts as zero; a missing Exercise entry does not. Hydration, notes, weigh-ins, and measurements alone never make a day green.
+- Refined the global sync indicator. A transient failed connection check after a previously successful sync no longer falsely reports that saved data is unsynced when there are no pending local changes. It reports that the last sync succeeded and the connection is retrying. If there are unsynced local changes, the existing “Saved here · sync unavailable” warning remains. Successful reads/writes refresh the last-successful-sync timestamp. The actual server error is retained internally for diagnosis.
+- Preserved Version 8 navigation, Daily Log, Hydration tab, beverage categories including regular soda, historical logs, data schema, Netlify Blobs endpoint, ETag conflict handling, backup/restore, and existing functionality.
+- Updated visible app version, package version, and service-worker cache identity to Version 9.0.0.
 
-Preserved: existing Review, Weight, Measures, More/settings, backup/restore, historical data, and cross-device sync data structure.
-
-Validation: JavaScript syntax check and ZIP integrity check performed. Automated browser end-to-end testing and live deployment were not performed. The live website is unchanged.
+Validation performed: JavaScript syntax check, JSON/package validation, and ZIP integrity check. No live deployment was performed. A live Netlify/browser end-to-end sync test was not possible in this build environment; the sync-status correction is based on code-path review and should be verified after deployment. Existing browser and shared records are not modified by packaging this release.

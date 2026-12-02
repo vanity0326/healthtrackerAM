@@ -1,87 +1,33 @@
-# TONI'S TOTAL TRANSFORMATION TRACKER
+# TONI'S TOTAL TRANSFORMATION TRACKER — Version 9.0
 
-Version 6.0.1 of the daily log and weekly review app, with automatic workbook history, offline local copies, and cross-device syncing through Netlify Blobs. It is designed to sit alongside the separate exercise planner.
+Version 9.0 builds on the Version 8 tracker. It preserves the Daily Log and separate Hydration tab, historical records, existing weekly metrics, backup/restore, and Netlify Blobs cross-device synchronization.
 
-## What it includes
+## Version 9 changes
 
-- Daily food range of 1,500–1,700 calories with an 11,900-calorie weekly target; low and high readings are both marked amber. The range follows the scheduled daily food guide with a 200-calorie lower band.
-- All-day Move Active Calories, workout-only Active Calories, and steps.
-- Multiple workout sessions per day, with their Active Calories summed.
-- Weekly review totals without repeating the daily table; missing values stay blank. Food review also shows the average and how many logged days fell within the target range.
-- Monday Withings weigh-ins: weight, fat mass %, lean mass %, BMI, and muscle mass %.
-- A four-week weight trend and a reminder to review your records before choosing whether to adjust targets.
-- Measurement tab Weight cards always show the latest saved Weight-tab values. A separate monthly weight line graph uses the first available weigh-in in each month. Monthly body-measurement cards remain separate for neck, shoulders, chest, band (chest), bicep, waist, hips, thigh, and calf.
-- Add any other monthly measurement name and unit, with month-to-month trend lines.
-- The Daily Log keeps Move, Exercise, and Steps entry controls; weekly totals stay in Weekly Review.
-- Weekly targets that carry forward until changed, with optional one-week and one-day overrides.
-- One point for the first saved daily entry each calendar day, even when recording the previous day; missed days never remove points.
-- The app opens to the Today tab with yesterday selected and a Today shortcut.
-- JSON backup and restore.
-- Spreadsheet history appears automatically on first open.
-- Cross-device sync through a Netlify Function and Netlify Blobs, with conditional writes and conflict merging.
-- Installable PWA shell and device push reminder functions.
+- Review opens to the current Monday–Sunday calendar week on each new app session. During a session, the user can still navigate to earlier/later weeks and choose other review periods.
+- A calendar day is green only when all four core Daily Log metrics have saved entries: Food, Exercise, Move, and Steps. Explicitly saved zero values count. An explicit no-workout/rest-day entry counts as Exercise = 0. Hydration, notes, weigh-ins, and measurements alone do not count.
+- The global sync indicator distinguishes a genuine unsynced local change from a temporary failed connection check after a previous successful sync. When there are no pending local changes and a prior successful sync is known, a failed check displays “Last synced across devices · connection retrying” instead of incorrectly implying the saved data is not synced. If local changes remain pending, “Saved here · sync unavailable” remains appropriate. The latest sync error is available as the header status tooltip.
 
-## Workbook history import
+## Preserved functionality
 
-The workbook history is included in the app and appears automatically. It brings in 178 dates with at least one daily value and 43 weigh-ins, from January 5 through October 26, 2026. The original import file remains outside `public/`; a generated browser seed provides the history for local file mode and initializes the shared Netlify store. Missing cells remain blank. Historical exercise calorie totals are kept as dated daily totals because the workbook did not contain individual workout sessions. The spreadsheet did not contain monthly circumference measurements.
+- Daily Log with previous-day default and date selection.
+- Separate Hydration tab and independent fluid date.
+- Water, diet soda, regular soda, tea, juice, and other beverage categories.
+- Food, Move, Exercise sessions, Steps, weekly progress, Review, Weight, Measures, Notes, backup/restore, and reminders.
+- Existing schema version 1 and historical data structures; no destructive migration is introduced.
+- Netlify Function `/api/data` with Netlify Blobs shared state and conditional ETag writes.
 
-Existing app data takes priority if a date already has an entry. Imported records do not add logging points.
+## Deployment
 
-## Target schedule
+Deploy the complete package to the existing Netlify site. Keep the publish directory set to `public` and the functions directory set to `netlify/functions` as configured in `netlify.toml`. Do not deploy only the `public` folder: the `/api/data` function is required for cross-device sync. Netlify Blobs must be available to the deployed function.
 
-The workbook targets remain attached to their historical weeks. The revised exercise and steps targets start Monday, November 2, 2026:
-
-- Food: 11,900 calories/week (1,700/day upper edge; 1,500/day lower edge)
-- Move: 5,250 Active Calories/week
-- Exercise: 2,000 workout Active Calories/week
-- Steps: 5,600/day average
-
-A target change made in the app starts the following Monday. One-week changes revert to the prior scheduled targets; one-day overrides change only that date's daily guide.
-
-## Shared data and backups
-
-Daily logs, weight readings, target history, monthly measurements, and logging points are saved locally first, then synced to the Netlify Function at `/api/data`, which stores one shared tracker record in a site-wide Netlify Blobs store. Other devices load that shared record on startup, when returning to the app, and periodically while it is open. A local copy remains available offline and syncs when the connection returns. Reminder credentials and per-device reminder settings are not synced.
-
-On first use, the shared store is initialized with the included workbook history. Existing Version 1 browser data is merged into the shared store when that browser first connects. Each device should open the same deployed Netlify address. Use **More → Download backup** for a separate backup.
-
-The data endpoint has no sign-in, as requested. Anyone who can access the deployed app can read or change the shared tracker data. The function uses ETags to reject stale writes and the app merges changes by record before retrying; if two devices edit the same record at nearly the same time, the most recent retry takes precedence. Netlify Blobs conditional write behavior is documented by Netlify.
+This package does not deploy itself and does not modify hosted records. Back up the existing tracker data before deployment. After deployment, verify that `/api/data` responds, that a test entry saved on one device appears on the other, and that the global sync indicator reports the actual sync state.
 
 ## Run locally
 
 1. Install Node.js 22.13.0 or later.
-2. From this folder, run npm install.
-3. Run npm run dev.
+2. Run `npm install`.
+3. Run `npm run dev`.
 4. Open the local address shown by Netlify CLI.
 
-Local file mode shows the bundled history and keeps data only in that browser. The bundled history seed is included in the public app files. Cross-device sync and device reminders require the HTTPS Netlify deployment; reminders also require their server configuration.
-
-## Configure device reminders
-
-The reminders are scheduled server-side so they can arrive when the app is closed. They send once after three full unlogged days and repeat once the next day. Saving any daily entry resets the count. The default time is 9:00 AM local time and can be changed in the app.
-
-1. Install the app dependencies with npm install.
-2. Generate a VAPID key pair using npx web-push generate-vapid-keys.
-3. In the Netlify site environment, set VAPID_PUBLIC_KEY, VAPID_PRIVATE_KEY, and VAPID_SUBJECT. Use the site URL as the VAPID subject.
-4. Set REMINDER_API_KEY to a long random secret. For example, generate one locally with Node: node -e "console.log(require('node:crypto').randomBytes(32).toString('hex'))".
-5. Deploy the site, install it on the device, then open **More → Device reminders** and enter the same REMINDER_API_KEY to enable push notifications.
-
-The reminder scheduler checks hourly in UTC and sends at the selected local hour. Netlify scheduled functions are used for that background check. Keep the project publish directory set to `public` and functions directory set to `netlify/functions`. The included `netlify.toml` already sets both.
-
-
-
-## Version 6.0.1 features
-
-- Daily water tracking in ounces, with a configurable bottle-size quick-add and CSV export.
-- Optional daily notes and intentional recovery-day marker.
-- Workout activity categories (Pilates, walking, strength, core, mobility, other) and optional workout minutes.
-- Review-period selector (calendar week, rolling 7 days, rolling 30 days, current month), progress dashboard, recent consistency calendar, adjacent-period comparisons, and simple personal-record observations.
-- CSV export alongside the existing full JSON backup/restore workflow.
-- Additive local-data upgrade: existing Version 4 records retain the same schema and a one-time pre-upgrade local snapshot is retained in browser storage.
-- Updated service-worker cache and visible app version.
-
-Version 6.0.1 continues to use the existing Netlify sync service and local browser storage. No deployment is performed by this package. Backups stored in the same browser/device do not protect against device loss; download the JSON backup periodically and store a copy separately.
-
-
-## Version 6.0.1 fluid tracker and review updates
-
-The fluid tracker supports water, diet soda, tea, juice, and other beverages with a colored flask visualization and working add/clear actions. Daily notes are saved and collected in Review > Notes History. The consistency calendar is the first card on Review. See BUILD-NOTES.txt for validation notes.
+Cross-device sync requires the HTTPS Netlify deployment and the configured Netlify Blobs service.
