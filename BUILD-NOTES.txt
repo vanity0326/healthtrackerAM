@@ -7,3 +7,8 @@ Version 9.0.0 — current-week, consistency, and synchronization-status correcti
 - Updated visible app version, package version, and service-worker cache identity to Version 9.0.0.
 
 Validation performed: JavaScript syntax check, JSON/package validation, and ZIP integrity check. No live deployment was performed. A live Netlify/browser end-to-end sync test was not possible in this build environment; the sync-status correction is based on code-path review and should be verified after deployment. Existing browser and shared records are not modified by packaging this release.
+
+
+Version 9.0.1 focused repair:
+- Prevent background synchronization refreshes from re-rendering the app while a Weight, measurement-entry, or measurement-type form is actively being edited. This preserves unsaved field values during periodic/focus/visibility sync checks.
+- No data migration, recovery, or feature additions.

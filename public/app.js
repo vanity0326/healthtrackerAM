@@ -1076,6 +1076,17 @@
     }
     throw new Error("Tracker data changed on another device. Try syncing again.");
   }
+  function isEditingWeightOrMeasurements() {
+    const active = document.activeElement;
+    if (!active || !active.closest) return false;
+    const activeForm = active.closest("form");
+    return !!activeForm && (
+      activeForm.id === "weightForm" ||
+      activeForm.id === "measurementEntryForm" ||
+      activeForm.id === "measurementTypeForm"
+    );
+  }
+
   async function syncNow(refreshView) {
     if (!supportsRemoteSync()) { syncStatus = "local"; updateSyncLabel(); return; }
     if (syncInFlight) { syncQueued = true; return; }
@@ -1105,7 +1116,9 @@
           syncErrorDetail = "";
           state._sync.lastSyncedAt = Date.now();
           updateSyncLabel();
-          if (refreshView) render();
+          // Background synchronization must never replace an active Weight or
+          // Measurements form: doing so discards values that have not been saved yet.
+          if (refreshView && !isEditingWeightOrMeasurements()) render();
         }
       } else {
         state._sync = state._sync || {};
