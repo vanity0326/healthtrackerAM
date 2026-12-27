@@ -1,4 +1,4 @@
-const CACHE = "toni-health-planner-v11";
+const CACHE = "toni-health-planner-v12";
 const ASSETS = ["./", "./index.html", "./styles.css", "./app.js", "./seed-history.js", "./manifest.webmanifest", "./icons/tracker.svg"];
 
 self.addEventListener("install", function (event) {

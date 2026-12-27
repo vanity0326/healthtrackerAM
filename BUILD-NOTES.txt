@@ -1,21 +1,25 @@
-TONI'S HEALTH PLANNER — VERSION 11
+TONI'S HEALTH PLANNER — VERSION 12
 
-Version 11 changes
+Version 12 changes
+- Apple Health import feedback is now displayed directly below the JSON selection control, including reading, validation, progress, completion, cancellation, and failure states.
+- Import errors are rendered persistently on the More page rather than only appearing as temporary notifications.
+- Corrected Schema Version 6 handling for the actual combined-export structure: root daily rows contain nested activity and nutrition; daily nutrition is also supported from the date-keyed nutrition map.
+- Resting-energy records are aggregated by date. The importer yields periodically during large-record processing so the page can update its progress.
+- Existing manual values are preserved. Individual workouts, steps, and exercise minutes remain excluded from this app.
+- The Review page opens on the current Monday–Sunday week.
+- The Monday weight trend uses compact aligned date/weight rows and adds a direction arrow after the weight when a previous reading exists.
+- Version label, package version, and service-worker cache identity updated to Version 12.
 
-- Review is now the landing page on startup, including for existing saved users. Daily Log and all other sections remain available through navigation.
-- Scale readings are rounded to the nearest hundredth (two decimal places) when saved and displayed. This applies to weight, body-composition percentages, and BMI.
-- Review calorie-balance calendar uses a red filled heart when the daily deficit goal is achieved. The daily goal is derived from the configured weekly weight-loss goal (weekly pounds × 3,500 ÷ 7). A neutral outlined heart indicates a complete daily calculation that does not reach the goal. A muted gray heart indicates missing data.
-- Apple Health import now shows visible status through file selection, reading, JSON validation, importing, completion, cancellation, and failure. The More page also shows the last successful import counts.
-- Retains schema 5 and schema 6 Apple Health JSON support, aggregation of resting-energy records by date, daily Lose It! nutrition totals, and daily active energy. Steps, exercise minutes, and individual workouts remain excluded from Health Planner.
-- App branding, visible version label, package version, and service-worker cache identity updated to Version 11.
+Data safety and compatibility
+- Existing local storage key is retained to preserve existing user data.
+- Existing sync and backup/restore functionality is retained.
+- Apple Health import adds values only where the corresponding app field is empty; it does not overwrite existing manual values.
+- The Apple Health Extractor is not modified.
 
-Data safety
+Validation
+- JavaScript syntax and JSON/package metadata validation are checked during packaging.
+- The uploaded Schema Version 6 JSON structure was inspected. Browser-based end-to-end import and live Netlify deployment have not been performed in this build environment.
 
-- Existing stored records are retained. The importer fills only missing values and does not overwrite manually entered data.
-- No live deployment was performed. Existing hosted records and browser data are not modified by packaging.
-
-Deployment and testing
-
-- Deploy the complete package to the existing Health Planner Netlify site. Keep publish directory `public` and functions directory `netlify/functions` as configured in netlify.toml. Do not deploy only the public folder; the /api/data function is required for cross-device sync.
-- Back up current tracker data before deployment.
-- Test startup landing page, scale precision, schema 5 and 6 imports, import status messages, and cross-device synchronization in the live site.
+Deployment
+- Deploy the complete ZIP package to the existing Netlify site. Do not deploy only the public folder; the Netlify functions are required for shared data sync.
+- Back up the current Health Planner data before deploying.

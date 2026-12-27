@@ -433,42 +433,52 @@
     importStatus = "Selected " + (file && file.name || "JSON file") + " · reading file…"; render();
     try {
       if (!file || !/\.json$/i.test(file.name || "")) throw new Error("Choose the .json export created by the Apple Health Extractor.");
+      if (file.size > 250 * 1024 * 1024) throw new Error("This JSON file is larger than the 250 MB supported limit.");
       const raw = await file.text();
-      importStatus = "File read · validating JSON…"; render();
+      importStatus = "File read (" + number(file.size / 1024 / 1024, 1) + " MB) · validating JSON…"; render();
       if (!raw || !raw.trim()) throw new Error("The selected JSON file is empty.");
       let incoming;
       try { incoming = JSON.parse(raw); }
-      catch (_) { throw new Error("The selected file is not valid JSON. Recreate the export with the Apple Health Extractor and try again."); }
+      catch (err) { throw new Error("The file could not be parsed as JSON. " + (err && err.message ? err.message : "Check the export and try again.")); }
       if (!incoming || ![5, 6].includes(Number(incoming.schemaVersion))) {
         throw new Error("Unsupported Apple Health Extractor JSON schema. Expected version 5 or 6; found " + (incoming && incoming.schemaVersion != null ? incoming.schemaVersion : "unknown") + ".");
       }
-      // Schema 6 wraps activity under daily[].activity and nutrition in a date-keyed map.
-      const activityDays = Array.isArray(incoming.daily)
-        ? incoming.daily.map(x => x && x.activity ? Object.assign({date:x.date}, x.activity) : x)
+      // Schema 6 has combined daily rows at root.daily, with activity and nutrition
+      // nested on each row. It also retains activity.daily and nutrition.daily maps.
+      const rootDaily = Array.isArray(incoming.daily) ? incoming.daily : [];
+      const activityDays = rootDaily.length
+        ? rootDaily.map(x => x && x.activity ? Object.assign({ date: x.date }, x.activity) : x)
         : (incoming.activity && Array.isArray(incoming.activity.daily) ? incoming.activity.daily : []);
       if (!activityDays.length) throw new Error("No daily activity records were found in this Apple Health JSON.");
-      const nutritionByDate = incoming.nutrition && incoming.nutrition.daily && !Array.isArray(incoming.nutrition.daily)
-        ? incoming.nutrition.daily : {};
+      const nutritionByDate = {};
+      if (incoming.nutrition && incoming.nutrition.daily && !Array.isArray(incoming.nutrition.daily)) Object.assign(nutritionByDate, incoming.nutrition.daily);
+      rootDaily.forEach(x => { if (x && x.date && x.nutrition) nutritionByDate[x.date] = x.nutrition; });
       const restingByDate = {};
       const restingRecords = incoming.activity && Array.isArray(incoming.activity.restingEnergyRecords) ? incoming.activity.restingEnergyRecords : [];
-      restingRecords.forEach(r => {
-        if (!r || !/^\d{4}-\d{2}-\d{2}$/.test(r.date || "") || r.value == null) return;
-        const v = Number(r.value);
-        if (Number.isFinite(v)) restingByDate[r.date] = (restingByDate[r.date] || 0) + v;
-      });
+      for (let i = 0; i < restingRecords.length; i++) {
+        const r = restingRecords[i];
+        if (r && /^\d{4}-\d{2}-\d{2}$/.test(r.date || "") && r.value != null) {
+          const v = Number(r.value);
+          if (Number.isFinite(v)) restingByDate[r.date] = (restingByDate[r.date] || 0) + v;
+        }
+        if (i && i % 25000 === 0) {
+          importStatus = "Validating resting-energy records… " + number(i) + " of " + number(restingRecords.length);
+          render(); await new Promise(resolve => setTimeout(resolve, 0));
+        }
+      }
       const valid = activityDays.filter(x => x && /^\d{4}-\d{2}-\d{2}$/.test(x.date || "") && Number(x.date.slice(0,4)) >= 2000);
       if (!valid.length) throw new Error("No valid dated daily activity records were found in this file.");
       const dates = new Set(valid.map(x => x.date));
       Object.keys(nutritionByDate).forEach(d => { if (/^\d{4}-\d{2}-\d{2}$/.test(d) && Number(d.slice(0,4)) >= 2000) dates.add(d); });
       Object.keys(restingByDate).forEach(d => { if (/^\d{4}-\d{2}-\d{2}$/.test(d) && Number(d.slice(0,4)) >= 2000) dates.add(d); });
       const allDates = Array.from(dates).sort();
-      const withEnergy = valid.filter(x => x.activeCalories != null && Number.isFinite(Number(x.activeCalories))).length;
       if (!window.confirm("Import Apple Health data for " + allDates.length + " dates? Existing manual entries will be preserved. Individual workouts will not be imported.")) { importStatus = "JSON loaded and validated · import cancelled before records were changed."; render(); return; }
       importStatus = "JSON validated · importing " + allDates.length + " dates…"; render();
       let added=0, updated=0, restingDays=0, nutritionDays=0, activeEnergyDays=0;
       const activityByDate = {};
       valid.forEach(day => { activityByDate[day.date] = day; });
-      allDates.forEach(date => {
+      for (let i = 0; i < allDates.length; i++) {
+        const date = allDates[i];
         const existing = state.logs[date];
         const log = existing || {sessions:[]};
         let changed = false;
@@ -496,7 +506,11 @@
         });
         if (changed) { state.logs[date]=log; if (existing) updated++; else added++; }
         else if (!existing) { state.logs[date]=log; added++; }
-      });
+        if (i && i % 250 === 0) {
+          importStatus = "Importing records… " + number(i) + " of " + number(allDates.length) + " dates";
+          render(); await new Promise(resolve => setTimeout(resolve, 0));
+        }
+      }
       state.settings.appleHealthImport = {
         schemaVersion: incoming.schemaVersion, generatedAt: incoming.generatedAt||null,
         sourceFile: incoming.sourceFile||null, importedAt:new Date().toISOString(),
@@ -505,7 +519,10 @@
       };
       save(); importStatus = "Import complete · " + allDates.length + " dates reviewed; " + activeEnergyDays + " active-energy days; " + restingDays + " resting-energy days; " + nutritionDays + " nutrition days."; render();
       notify("Apple Health import complete: "+allDates.length+" dates reviewed; "+activeEnergyDays+" active-energy days, "+restingDays+" resting-energy days, and "+nutritionDays+" nutrition days. Existing manual entries were preserved; workouts were skipped.");
-    } catch(err) { importStatus = "Import failed · " + (err.message || "Unknown error"); notify(importStatus); }
+    } catch(err) {
+      importStatus = "Import failed · " + (err && err.message ? err.message : "Unknown error");
+      render(); notify(importStatus);
+    }
   }
 
   function renderReview() {
@@ -532,8 +549,13 @@
     else if (points.length < 5) {
       trend.appendChild(node("p", "hint", points.length + " Monday reading" + (points.length === 1 ? "" : "s") + " in the current window. Five readings span four weeks."));
       points.forEach(function (day) {
-        const row = node("div", "list-row");
-        row.append(node("span", "", fmt(day, { month: "short", day: "numeric" })), node("strong", "", number(state.weighIns[day].weightLbs, 2) + " lb"));
+        const row = node("div", "weight-trend-row");
+        const previous = points[points.indexOf(day) - 1];
+        const currentWeight = Number(state.weighIns[day].weightLbs);
+        const previousWeight = previous ? Number(state.weighIns[previous].weightLbs) : null;
+        const arrow = previousWeight == null || currentWeight === previousWeight ? "→" : currentWeight < previousWeight ? "↓" : "↑";
+        const arrowClass = previousWeight == null || currentWeight === previousWeight ? "neutral" : currentWeight < previousWeight ? "down" : "up";
+        row.append(node("span", "weight-trend-date", fmt(day, { month: "short", day: "numeric" })), node("strong", "weight-trend-value", number(currentWeight, 2) + " lb"), node("span", "weight-trend-arrow " + arrowClass, arrow));
         trend.appendChild(row);
       });
     } else {
@@ -904,6 +926,7 @@
     const importButton=button("Choose Apple Health JSON", "primary-button", "open-apple-health-import");
     const importFile=document.createElement("input");importFile.type="file";importFile.accept=".json,application/json";importFile.id="appleHealthImportFile";importFile.className="hidden";
     importRow.append(importButton,importFile);healthImportCard.appendChild(importRow);
+    healthImportCard.appendChild(node("p", "import-status" + (importStatus.startsWith("Import failed") ? " error" : importStatus.startsWith("Import complete") ? " success" : ""), importStatus));
     const ah=state.settings.appleHealthImport;
     healthImportCard.appendChild(node("p","hint",ah ? "Last imported " + number(ah.dailyRecords||0) + " daily records · " + number(ah.activeEnergyDays||0) + " with active energy · " + number(ah.restingEnergyDays||0) + " with resting energy · " + number(ah.nutritionDays||0) + " with nutrition · " + number(ah.workoutsSkipped||0) + " workouts skipped." : "No Apple Health file imported yet."));
     app.appendChild(healthImportCard);
