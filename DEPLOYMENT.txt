@@ -1,4 +1,4 @@
-TONI'S HEALTH PLANNER — VERSION 16.2
+TONI'S HEALTH PLANNER — VERSION 16.3
 
 Deploy the complete contents of this package to the existing Netlify site. Keep `public` as the publish directory and `netlify/functions` as the functions directory, as configured in netlify.toml.
 
@@ -9,10 +9,10 @@ IMPORTANT:
 - Do not clear browser storage or reset the shared Netlify Blobs store.
 - This package does not deploy itself and does not modify hosted records.
 
-Version 16.2 includes Apple Health Extractor schema 5, 6, and 8 compatibility, safer repeated nutrition imports, invalid-date rejection, and the Version 15 Netlify Blobs save-handler correction.
+Version 16.3 includes Apple Health Extractor schema 5, 6, and 8 compatibility, safer repeated nutrition imports, invalid-date rejection, and the Version 15 Netlify Blobs save-handler correction.
 
 After deployment, verify:
-1. The app displays Version 16.2.
+1. The app displays Version 16.3.
 2. GET /api/data returns the existing shared state.
 3. A normal edit saves successfully and survives a page reload.
 4. A second device can retrieve the saved edit.
@@ -24,4 +24,7 @@ After deployment, verify:
 No Netlify deployment or live storage test has been performed as part of this package build.
 
 
-Layout note: Version 16.2 includes a full-app responsive CSS pass across navigation, page headers, date controls, forms, cards, measurement layouts, summaries, tables, and footer. No data schema changes were made.
+Layout note: Version 16.3 includes a full-app responsive CSS pass across navigation, page headers, date controls, forms, cards, measurement layouts, summaries, tables, and footer. No data schema changes were made.
+
+
+Version 16.3 follow-up: explicitly sized the Daily Log and Review date-control rows using grid on desktop and wrapping flex layout on smaller screens. The service-worker cache was bumped to v16-3. Verify the deployed layout at desktop and phone widths after deployment; this package has not been live-tested against Netlify.

@@ -1,6 +1,6 @@
-TONI'S HEALTH PLANNER — VERSION 16.2
+TONI'S HEALTH PLANNER — VERSION 16.3
 
-Version 16.2 consolidates the server-save correction from Version 15 with the Apple Health Extractor schema 8 compatibility and repeat-import corrections identified during the audit.
+Version 16.3 consolidates the server-save correction from Version 15 with the Apple Health Extractor schema 8 compatibility and repeat-import corrections identified during the audit.
 
 Apple Health import
 - Accepts Extractor schema versions 5, 6, and 8.
@@ -44,16 +44,24 @@ Not performed
 - No production data was modified.
 
 
-Visual layout correction (Version 16.2 revision):
+Visual layout correction (Version 16.3 revision):
 - Fixed date navigation controls and native date inputs overlapping on Daily Log, Review, and other tabs.
 - Standardized spacing, control widths, minimum widths, and flex sizing across date rows.
 - Review period selector and jump-to-week date input remain separated; controls wrap cleanly on narrow screens.
 
 
-Full-app layout audit — Version 16.2
+Full-app layout audit — Version 16.3
 - Reviewed shared shell, header, six-tab navigation, page-title/date controls, cards, form grids, metric grids, measurement grids, session rows, summary rows, tables, and footer rules.
 - Added responsive constraints to prevent child content from forcing horizontal overflow.
 - Reworked date controls so navigation buttons keep fixed widths while date and period fields wrap independently.
 - Changed small-screen navigation to a three-column, two-row arrangement so all six sections remain visible.
 - Adjusted measurement forms and source cards for tablet and phone widths; forms collapse to one column on very narrow screens.
 - This was a source/CSS audit. A live browser visual review against the deployed Netlify site and a production sync test have not been performed.
+
+
+Version 16.3 date-control correction (after user reported Version 16.2 spacing was still wrong):
+- Replaced the ambiguous flex sizing of the Daily Log and Review page-title date rows with explicit desktop grid sizing.
+- Kept previous/next buttons at fixed widths and gave date and period fields independent, bounded columns.
+- Added wrap behavior for tablet and phone widths so fields cannot occupy the same space as navigation buttons.
+- Bumped the service-worker cache name to force the new CSS and page assets to be fetched.
+- This is a source-level correction. A live browser/device visual verification and live Netlify sync test remain outstanding.

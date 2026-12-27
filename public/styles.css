@@ -443,3 +443,83 @@ th:first-child, td:first-child { text-align:left; }
   .fluid-total { font-size: 22px; }
   .app-footer { display: grid; gap: 8px; }
 }
+
+/* V16.3 — explicit date-control layout; overrides legacy V13/V16 rules. */
+.page-title > .date-row:not(.review-controls) {
+  display: grid;
+  grid-template-columns: 42px minmax(190px, 220px) 42px auto;
+  align-items: end;
+  justify-content: start;
+  gap: 12px;
+  width: 100%;
+  max-width: 100%;
+}
+.page-title > .date-row:not(.review-controls) > .date-control-wrap {
+  width: 100%;
+  min-width: 0;
+}
+.page-title > .date-row:not(.review-controls) > .date-nav {
+  width: 42px;
+  min-width: 42px;
+}
+.page-title > .date-row.review-controls {
+  display: grid;
+  grid-template-columns: 42px max-content 42px minmax(190px, 220px) minmax(180px, 220px);
+  align-items: end;
+  justify-content: start;
+  gap: 12px;
+  width: 100%;
+  max-width: 100%;
+}
+.page-title > .date-row.review-controls > .date-nav {
+  width: 42px;
+  min-width: 42px;
+}
+.page-title > .date-row.review-controls > .date-control-wrap,
+.page-title > .date-row.review-controls > .field {
+  width: 100%;
+  min-width: 0;
+  max-width: none;
+}
+.page-title > .date-row.review-controls > .field select,
+.page-title > .date-row.review-controls > .date-control-wrap input {
+  width: 100%;
+  min-width: 0;
+  max-width: 100%;
+}
+.page-title > .date-row.review-controls > .tag {
+  white-space: nowrap;
+}
+
+@media (max-width: 700px) {
+  .page-title > .date-row:not(.review-controls) {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+  .page-title > .date-row:not(.review-controls) > .date-control-wrap {
+    flex: 1 1 180px;
+    width: auto;
+    max-width: 240px;
+  }
+  .page-title > .date-row.review-controls {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: end;
+    gap: 8px;
+  }
+  .page-title > .date-row.review-controls > .date-control-wrap,
+  .page-title > .date-row.review-controls > .field {
+    flex: 1 1 180px;
+    width: auto;
+    max-width: 240px;
+  }
+}
+@media (max-width: 420px) {
+  .page-title > .date-row:not(.review-controls) > .date-control-wrap,
+  .page-title > .date-row.review-controls > .date-control-wrap,
+  .page-title > .date-row.review-controls > .field {
+    flex: 1 1 calc(100% - 52px);
+    max-width: none;
+  }
+}
