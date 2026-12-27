@@ -1,8 +1,8 @@
-# Toni's Health Planner — Version 15
+# Toni's Health Planner — Version 16
 
-Version 15 fixes the server-side shared-data save handler while retaining the Version 14 Apple Health Schema 6 import improvements.
+Version 16 fixes the server-side shared-data save handler while retaining the Version 14 Apple Health Schema 6 import improvements.
 
-## Version 15 changes
+## Version 16 changes
 - Replaces the `setJSON()` write with `set()` using the already validated JSON string, so the function consumes the documented conditional-write result (`modified` and `etag`).
 - Preserves first-save `onlyIfNew` behavior and ETag-based `onlyIfMatch` updates.
 - Handles missing or malformed write results explicitly instead of throwing while reading `result.modified`.

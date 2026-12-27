@@ -88,4 +88,4 @@ function responseStore({ writeResult = { modified: true, etag: '"etag-2"' }, cur
   assert.equal(store.calls.length, 0);
 }
 
-console.log('Version 15 data-sync regression tests passed.');
+console.log('Version 16 data-sync regression tests passed.');

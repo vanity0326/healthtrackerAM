@@ -1,4 +1,4 @@
-TONI'S HEALTH PLANNER — VERSION 15
+TONI'S HEALTH PLANNER — VERSION 16
 
 Deploy the complete contents of this package to the existing Netlify site. Keep `public` as the publish directory and `netlify/functions` as the functions directory, as configured in netlify.toml.
 
@@ -9,14 +9,15 @@ IMPORTANT:
 - Do not clear browser storage or reset the shared Netlify Blobs store.
 - This package does not deploy itself and does not modify hosted records.
 
-Version 15 corrects the `/api/data` save handler's handling of the Netlify Blobs write result. It preserves conditional create/update behavior and the existing ETag conflict-merge protocol. It also retains Version 14 Apple Health Schema 6 import handling.
+Version 16 includes Apple Health Extractor schema 5, 6, and 8 compatibility, safer repeated nutrition imports, invalid-date rejection, and the Version 15 Netlify Blobs save-handler correction.
 
 After deployment, verify:
-1. The app displays Version 15.
-2. GET `/api/data` returns the existing shared state.
+1. The app displays Version 16.
+2. GET /api/data returns the existing shared state.
 3. A normal edit saves successfully and survives a page reload.
 4. A second device can retrieve the saved edit.
 5. A subsequent edit from either device saves without overwriting newer data.
-6. Netlify function logs show no `Cannot read properties of undefined (reading 'modified')` errors.
+6. Netlify function logs show no Cannot read properties of undefined (reading 'modified') errors.
+7. Import the Schema 8 Apple Health JSON only after backing up current Health Planner data; verify the displayed import counts and selected daily values.
 
-Do not import or re-import Apple Health data as part of this server fix unless separately intended.
+No Netlify deployment or live storage test has been performed as part of this package build.

@@ -440,8 +440,8 @@
       let incoming;
       try { incoming = JSON.parse(raw); }
       catch (err) { throw new Error("The file could not be parsed as JSON. " + (err && err.message ? err.message : "Check the export and try again.")); }
-      if (!incoming || ![5, 6].includes(Number(incoming.schemaVersion))) {
-        throw new Error("Unsupported Apple Health Extractor JSON schema. Expected version 5 or 6; found " + (incoming && incoming.schemaVersion != null ? incoming.schemaVersion : "unknown") + ".");
+      if (!incoming || ![5, 6, 8].includes(Number(incoming.schemaVersion))) {
+        throw new Error("Unsupported Apple Health Extractor JSON schema. Expected version 5, 6, or 8; found " + (incoming && incoming.schemaVersion != null ? incoming.schemaVersion : "unknown") + ".");
       }
       // Schema 6 has combined daily rows at root.daily, with activity and nutrition
       // nested on each row. It also retains activity.daily and nutrition.daily maps.
@@ -481,11 +481,12 @@
           render(); await new Promise(resolve => setTimeout(resolve, 0));
         }
       }
-      const valid = activityDays.filter(x => x && /^\d{4}-\d{2}-\d{2}$/.test(x.date || "") && Number(x.date.slice(0,4)) >= 2000);
+      const isValidDate = value => { if (!/^\d{4}-\d{2}-\d{2}$/.test(value || "") || Number(value.slice(0,4)) < 2000) return false; const d = new Date(value + "T00:00:00Z"); return !Number.isNaN(d.getTime()) && d.toISOString().slice(0,10) === value; };
+      const valid = activityDays.filter(x => x && isValidDate(x.date));
       if (!valid.length) throw new Error("No valid dated daily activity records were found in this file.");
       const dates = new Set(valid.map(x => x.date));
-      Object.keys(nutritionByDate).forEach(d => { if (/^\d{4}-\d{2}-\d{2}$/.test(d) && Number(d.slice(0,4)) >= 2000) dates.add(d); });
-      Object.keys(restingByDate).forEach(d => { if (/^\d{4}-\d{2}-\d{2}$/.test(d) && Number(d.slice(0,4)) >= 2000) dates.add(d); });
+      Object.keys(nutritionByDate).forEach(d => { if (isValidDate(d)) dates.add(d); });
+      Object.keys(restingByDate).forEach(d => { if (isValidDate(d)) dates.add(d); });
       const allDates = Array.from(dates).sort();
       if (!window.confirm("Import Apple Health data for " + allDates.length + " dates? Existing manual entries will be preserved. Individual workouts will not be imported.")) { importStatus = "JSON loaded and validated · import cancelled before records were changed."; render(); return; }
       importStatus = "JSON validated · importing " + allDates.length + " dates…"; render();
@@ -523,9 +524,19 @@
         const protein = nutrition.proteinGrams ?? nutrition.protein;
         const carbs = nutrition.carbohydrateGrams ?? nutrition.carbsGrams ?? nutrition.carbs;
         const fat = nutrition.fatGrams ?? nutrition.fat;
+        const importedNutrition = log.appleHealthImportedNutrition && typeof log.appleHealthImportedNutrition === "object"
+          ? log.appleHealthImportedNutrition : {};
         [["proteinGrams",protein],["carbsGrams",carbs],["fatGrams",fat]].forEach(([key,val]) => {
-          if (val != null && Number.isFinite(Number(val)) && log[key] == null) { log[key]=Number(val); changed=true; }
+          if (val == null || !Number.isFinite(Number(val))) return;
+          const value = Number(val);
+          // Only refresh fields previously marked as Apple Health-owned. Existing
+          // unmarked values may be manual entries, so fill them only when empty.
+          if (log[key] == null || (Object.prototype.hasOwnProperty.call(importedNutrition, key) && log[key] === importedNutrition[key])) {
+            if (log[key] !== value) { log[key] = value; changed = true; }
+            if (importedNutrition[key] !== value) { importedNutrition[key] = value; changed = true; }
+          }
         });
+        if (Object.keys(importedNutrition).length) log.appleHealthImportedNutrition = importedNutrition;
         if (changed) { state.logs[date]=log; if (existing) updated++; else added++; }
         else if (!existing) { state.logs[date]=log; added++; }
         if (i && i % 250 === 0) {

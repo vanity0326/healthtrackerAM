@@ -1,29 +1,43 @@
-TONI'S HEALTH PLANNER — VERSION 15
+TONI'S HEALTH PLANNER — VERSION 16
 
-Version 15 is a targeted correction to the shared-data save function. Version 14 Apple Health Schema 6 import improvements are retained unchanged.
+Version 16 consolidates the server-save correction from Version 15 with the Apple Health Extractor schema 8 compatibility and repeat-import corrections identified during the audit.
+
+Apple Health import
+- Accepts Extractor schema versions 5, 6, and 8.
+- Reads schema 8 combined daily rows, activity.daily, and date-keyed nutrition.daily.
+- Preserves active-energy, resting-energy, and nutrition imports; individual workouts remain intentionally skipped.
+- Prefers per-day restingEnergyKcalBySource summaries and only aggregates raw resting-energy records for dates without a daily summary.
+- Rejects invalid calendar dates and pre-2000 placeholder dates, including the two phantom 1969 records in the tested schema 8 export.
+- Re-imports corrected active energy, resting energy, and dietary calories.
+- Tracks Apple Health-owned macro values in each daily log. Subsequent imports update those values only while the current value still matches the prior imported value; unmarked existing/manual values are not overwritten.
+- Preserves manual food and other manually entered fields.
 
 Server save correction
-- Replaced `store.setJSON(...)` with `store.set(...)`, passing the validated JSON serialization.
-- Reads and validates the documented conditional-write result before accessing `modified` or `etag`.
-- Preserves `onlyIfNew` for first-time writes and `onlyIfMatch` for ETag-guarded updates.
-- Preserves HTTP 409 conflict responses with current shared state and ETag for the existing client-side merge/retry logic.
-- Uses strong consistency when fetching the current record after a conflict.
-- Catches storage errors at the Netlify function boundary, logs the exception server-side, and returns a controlled 502 response.
-- Does not report success unless the write result confirms modification and supplies an ETag.
+- Uses Netlify Blobs store.set() with validated JSON serialization.
+- Validates the documented conditional-write result before accessing modified or etag.
+- Preserves onlyIfNew for first-time writes and onlyIfMatch for ETag-guarded updates.
+- Preserves HTTP 409 conflict responses with current shared state and ETag for client-side merge/retry.
+- Uses strong consistency when fetching current state after a conflict.
+- Catches storage errors at the Netlify function boundary and returns a controlled 502 response.
+- Does not report success unless the write confirms modification and supplies an ETag.
 
-Preserved behavior
-- Version 14 Apple Health Schema 6 import logic.
-- Existing local storage key, backup format, `/api/data` endpoint, Netlify Blobs store (`daily-health-tracker`), and blob key (`shared-state`).
+Preserved configuration and data
+- Existing local storage key and backup format.
+- Existing /api/data endpoint.
+- Existing Netlify Blobs store (daily-health-tracker) and key (shared-state).
 - Existing client-side ETag conflict merge/retry flow.
 - No browser storage clearing, Blobs reset, or hosted-data changes.
+- Package root renamed to TONIS-HEALTH-PLANNER-V16; app package version and visible version are 16.
 
-Validation performed
-- JavaScript syntax checks for the changed function, app.js, and service worker.
-- Existing Apple Health import regression test passed (Jan 14 expected deficit: 1495.29 kcal).
-- New mocked data-sync tests cover first save, ETag update, concurrency conflict, undefined write result, storage exception, and invalid state.
-- ZIP integrity check.
+Local validation
+- JavaScript syntax checks passed.
+- Existing Schema 6 regression test passed (Jan 14 deficit: 1495.29 kcal).
+- Data-sync mocked tests passed: first save, ETag update, conflict, undefined result, storage exception, and invalid state.
+- Actual user-provided Schema 8 JSON regression test passed: 2,019 valid activity dates, 2,091 combined dates, 1,475 active-energy days, 1,641 resting-energy days, 519 nutrition days, and 615 workouts skipped.
+- Jan 14, 2026 values verified: dietary 1,675.92 kcal, protein 136.6 g, carbohydrate 105 g, fat 80.08 g, resting 2,396.65 kcal, active 774.56 kcal, calculated deficit 1,495.29 kcal.
+- ZIP integrity check passed.
 
 Not performed
 - Not deployed to Netlify.
-- No live Netlify Blobs write/read or cross-device sync test.
+- No live Netlify Blobs write/read or cross-device synchronization test.
 - No production data was modified.

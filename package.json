@@ -1,6 +1,6 @@
 {
-  "name": "daily-health-tracker",
-  "version": "15.0.0",
+  "name": "tonis-health-planner",
+  "version": "16.0.0",
   "private": true,
   "type": "module",
   "scripts": {
