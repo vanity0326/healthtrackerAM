@@ -301,3 +301,145 @@ th:first-child, td:first-child { text-align:left; }
   .date-row .date-control-wrap, .date-row .field { width: 100%; }
   .weight-trend-row { grid-template-columns: 56px max-content 16px; column-gap: 7px; }
 }
+
+/* Version 16 layout correction: consistent, non-overlapping date controls on every tab. */
+.date-row { gap: 10px; align-items: flex-end; }
+.date-row > .date-nav { flex: 0 0 42px; width: 42px; min-width: 42px; }
+.date-row > .date-control-wrap,
+.date-row > .field { flex: 0 1 160px; width: 160px; min-width: 0; }
+.date-control-wrap { min-width: 0; }
+.date-control-wrap .date-control { display: block; width: 100%; min-width: 0; max-width: 100%; }
+.date-row > .tag { flex: 0 0 auto; white-space: nowrap; }
+.review-controls { gap: 10px; flex: 1 1 100%; width: 100%; max-width: 100%; align-items: flex-end; }
+.review-controls > .date-control-wrap,
+.review-controls > .field { flex: 0 1 160px; width: 160px; min-width: 0; }
+.review-controls .field select { display: block; width: 100%; min-width: 0; max-width: 100%; }
+@media (max-width: 520px) {
+  .date-row { gap: 8px; }
+  .date-row > .date-control-wrap,
+  .date-row > .field { flex: 1 1 145px; width: min(100%, 170px); }
+  .date-row > .date-nav { flex-basis: 40px; width: 40px; min-width: 40px; }
+  .review-controls { gap: 8px; }
+}
+@media (max-width: 360px) {
+  .date-row > .date-control-wrap,
+  .date-row > .field { flex: 1 1 100%; width: 100%; }
+}
+
+/* Version 16.2 — full-app responsive layout pass */
+#app,
+#view-content,
+#view-content > *,
+.card,
+.card-head,
+.page-title,
+.page-title > *,
+.form-grid,
+.measure-grid,
+.measurement-cards,
+.metrics-grid,
+.date-row,
+.session-row,
+.list-row-head,
+.weekly-total,
+.deficit-week-total,
+.app-header,
+.app-header > * {
+  min-width: 0;
+  max-width: 100%;
+}
+
+#app { width: min(calc(100% - 32px), 1120px); }
+.app-header { align-items: flex-start; gap: 20px; }
+.app-header > div:first-child { flex: 1 1 420px; }
+.header-meta { flex: 0 0 auto; max-width: 100%; }
+.tabs { grid-template-columns: repeat(6, minmax(0, 1fr)); }
+.tab { min-width: 0; padding-inline: 5px; white-space: normal; overflow-wrap: anywhere; }
+.page-title { align-items: flex-start; flex-wrap: wrap; gap: 12px 18px; }
+.page-title > div:first-child { flex: 1 1 260px; }
+.page-title > .date-row { flex: 1 1 100%; }
+.card-head { flex-wrap: wrap; }
+.card-head > * { min-width: 0; }
+
+/* Date controls: keep navigation buttons fixed and allow the fields to wrap. */
+.date-row { display: flex; align-items: flex-end; flex-wrap: wrap; gap: 8px; }
+.date-row > .date-nav { flex: 0 0 42px; width: 42px; min-width: 42px; }
+.date-row > .date-control-wrap,
+.date-row > .field { flex: 0 1 168px; width: 168px; min-width: 0; }
+.date-control-wrap { display: grid; min-width: 0; }
+.date-control-wrap .date-control,
+.date-control-wrap input,
+.date-row > .field input,
+.date-row > .field select { display: block; width: 100%; min-width: 0; max-width: 100%; }
+.date-row > .tag { flex: 0 0 auto; white-space: nowrap; }
+.review-controls { flex: 1 1 100%; width: 100%; max-width: 100%; align-items: flex-end; }
+.review-controls > .date-control-wrap,
+.review-controls > .field { flex: 0 1 168px; width: 168px; min-width: 0; }
+.review-controls .field select { width: 100%; min-width: 0; }
+
+/* Forms and repeated data rows should never force the page wider. */
+.form-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.measure-grid { grid-template-columns: minmax(0, 1.2fr) minmax(0, .8fr) minmax(0, .8fr) auto; }
+.measurement-cards { grid-template-columns: repeat(auto-fit, minmax(min(100%, 230px), 1fr)); }
+.measurement-source-cards { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.field input,
+.field select,
+.notes-input,
+.date-control { min-width: 0; max-width: 100%; }
+.field input[type="file"] { width: 100%; }
+.button-row { min-width: 0; }
+.button-row > button { max-width: 100%; }
+.session-row { flex-wrap: wrap; }
+.session-row > :first-child { min-width: 0; flex: 1 1 160px; overflow-wrap: anywhere; }
+.target-row { grid-template-columns: minmax(0, 1fr) auto; }
+.target-row .target-label { grid-column: 1 / -1; }
+.table-wrap { max-width: 100%; }
+.app-footer { flex-wrap: wrap; align-items: center; }
+
+@media (max-width: 700px) {
+  #app { width: min(calc(100% - 24px), 640px); padding-top: 12px; }
+  .app-header { flex-direction: column; gap: 8px; padding-bottom: 12px; }
+  .header-meta { display: flex; justify-content: flex-start; align-items: center; flex-wrap: wrap; gap: 7px; }
+  .tabs { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 5px; }
+  .tab { min-height: 42px; font-size: 13px; }
+  .page-title { flex-direction: column; align-items: stretch; }
+  .page-title > div:first-child { flex-basis: auto; }
+  .page-title > .date-row { width: 100%; }
+  .review-controls { flex: 1 1 auto; }
+  .measurement-source-cards { grid-template-columns: 1fr; }
+  .measure-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+
+@media (max-width: 480px) {
+  #app { width: calc(100% - 20px); }
+  .card { padding: 13px; }
+  .date-row { gap: 7px; }
+  .date-row > .date-control-wrap,
+  .date-row > .field,
+  .review-controls > .date-control-wrap,
+  .review-controls > .field { flex: 1 1 145px; width: min(100%, 170px); }
+  .date-row > .date-nav { flex-basis: 40px; width: 40px; min-width: 40px; }
+  .form-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 9px; }
+  .metrics-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .day-strip, .deficit-calendar { gap: 3px; }
+  .day-cell .day-value, .deficit-day .deficit-value { font-size: 9px; }
+  .weekly-total, .deficit-week-total { align-items: flex-start; }
+  .food-values, .food-range-axis { flex-wrap: wrap; }
+  .app-footer { display: flex; }
+}
+
+@media (max-width: 360px) {
+  .tab { font-size: 11px; padding-inline: 2px; }
+  .form-grid, .measure-grid { grid-template-columns: 1fr; }
+  .date-row > .date-control-wrap,
+  .date-row > .field,
+  .review-controls > .date-control-wrap,
+  .review-controls > .field { flex: 1 1 calc(100% - 48px); width: calc(100% - 48px); }
+  .date-row > .tag { white-space: normal; }
+  .metric-card { padding: 10px 8px; }
+  .metric-card .metric-number { font-size: 15px; overflow-wrap: anywhere; }
+  .flask-wrap { gap: 10px; }
+  .fluid-flask { width: 100px; flex-basis: 100px; }
+  .fluid-total { font-size: 22px; }
+  .app-footer { display: grid; gap: 8px; }
+}

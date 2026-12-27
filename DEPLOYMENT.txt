@@ -1,4 +1,4 @@
-TONI'S HEALTH PLANNER — VERSION 16
+TONI'S HEALTH PLANNER — VERSION 16.2
 
 Deploy the complete contents of this package to the existing Netlify site. Keep `public` as the publish directory and `netlify/functions` as the functions directory, as configured in netlify.toml.
 
@@ -9,15 +9,19 @@ IMPORTANT:
 - Do not clear browser storage or reset the shared Netlify Blobs store.
 - This package does not deploy itself and does not modify hosted records.
 
-Version 16 includes Apple Health Extractor schema 5, 6, and 8 compatibility, safer repeated nutrition imports, invalid-date rejection, and the Version 15 Netlify Blobs save-handler correction.
+Version 16.2 includes Apple Health Extractor schema 5, 6, and 8 compatibility, safer repeated nutrition imports, invalid-date rejection, and the Version 15 Netlify Blobs save-handler correction.
 
 After deployment, verify:
-1. The app displays Version 16.
+1. The app displays Version 16.2.
 2. GET /api/data returns the existing shared state.
 3. A normal edit saves successfully and survives a page reload.
 4. A second device can retrieve the saved edit.
 5. A subsequent edit from either device saves without overwriting newer data.
-6. Netlify function logs show no Cannot read properties of undefined (reading 'modified') errors.
-7. Import the Schema 8 Apple Health JSON only after backing up current Health Planner data; verify the displayed import counts and selected daily values.
+6. A save whose SDK acknowledgement is missing is verified by a strong read-back; the function reports success only when the stored JSON matches and an ETag is available.
+7. Netlify function logs show no Cannot read properties of undefined (reading 'modified') errors.
+8. Import the Schema 8 Apple Health JSON only after backing up current Health Planner data; verify the displayed import counts and selected daily values.
 
 No Netlify deployment or live storage test has been performed as part of this package build.
+
+
+Layout note: Version 16.2 includes a full-app responsive CSS pass across navigation, page headers, date controls, forms, cards, measurement layouts, summaries, tables, and footer. No data schema changes were made.

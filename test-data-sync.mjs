@@ -23,7 +23,7 @@ function responseStore({ writeResult = { modified: true, etag: '"etag-2"' }, cur
     calls,
     async getWithMetadata(key, options) {
       calls.push(['getWithMetadata', key, options]);
-      return current;
+      return typeof current === 'function' ? current() : current;
     },
     async set(key, value, options) {
       calls.push(['set', key, value, options]);
@@ -55,18 +55,47 @@ function responseStore({ writeResult = { modified: true, etag: '"etag-2"' }, cur
 
 // Concurrent update: returns current server state and ETag for merge/retry.
 {
-  const current = { data: validState, etag: '"newer"', metadata: { updatedAt: 'now' } };
+  const newerState = { ...validState, logs: { '2026-12-27': { note: 'newer device' } } };
+  const current = { data: newerState, etag: '"newer"', metadata: { updatedAt: 'now' } };
   const store = responseStore({ writeResult: { modified: false }, current });
   const res = await handleRequest(request('PUT', { state: validState }, { 'if-match': '"stale"' }), store);
   const payload = await res.json();
   assert.equal(res.status, 409);
   assert.equal(payload.etag, '"newer"');
-  assert.deepEqual(payload.state, validState);
+  assert.deepEqual(payload.state, newerState);
 }
 
-// Regression: an undefined SDK result must not cause a TypeError or false success.
+// Ambiguous SDK acknowledgement: if the write actually persisted, a strong
+// read-back verifies it and supplies the ETag instead of reporting a false 502.
 {
-  const store = responseStore();
+  const persisted = { data: validState, etag: '"verified-etag"', metadata: { updatedAt: 'verified-time' } };
+  const store = responseStore({ current: persisted });
+  store.set = async () => undefined;
+  const res = await handleRequest(request('PUT', { state: validState }), store);
+  const payload = await res.json();
+  assert.equal(res.status, 200);
+  assert.equal(payload.ok, true);
+  assert.equal(payload.verified, true);
+  assert.equal(payload.etag, '"verified-etag"');
+  assert.equal(store.calls.filter(call => call[0] === 'getWithMetadata').length, 1);
+}
+
+// Undefined acknowledgement without a matching persisted value is never
+// reported as success; a different stored version is returned as a conflict.
+{
+  const newerState = { ...validState, logs: { '2026-12-27': { note: 'newer device' } } };
+  const store = responseStore({ current: { data: newerState, etag: '"newer-etag"' } });
+  store.set = async () => undefined;
+  const res = await handleRequest(request('PUT', { state: validState }), store);
+  const payload = await res.json();
+  assert.equal(res.status, 409);
+  assert.deepEqual(payload.state, newerState);
+  assert.equal(payload.etag, '"newer-etag"');
+}
+
+// Undefined acknowledgement and no stored object remains an explicit 502.
+{
+  const store = responseStore({ current: null });
   store.set = async () => undefined;
   const res = await handleRequest(request('PUT', { state: validState }), store);
   const payload = await res.json();
@@ -88,4 +117,4 @@ function responseStore({ writeResult = { modified: true, etag: '"etag-2"' }, cur
   assert.equal(store.calls.length, 0);
 }
 
-console.log('Version 16 data-sync regression tests passed.');
+console.log('Version 16.2 data-sync regression tests passed.');

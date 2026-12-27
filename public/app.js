@@ -561,7 +561,7 @@
   function renderReview() {
     const start = state.ui.reviewWeek || monday(today());
     const targets = getTargets(start);
-    const right = node("div", "date-row");
+    const right = node("div", "date-row review-controls");
     const prev = button("‹", "date-nav", "shift-week"); prev.dataset.delta = "-1";
     const next = button("›", "date-nav", "shift-week"); next.dataset.delta = "1";
     right.append(prev, node("span", "tag", dateRange(start)), next);

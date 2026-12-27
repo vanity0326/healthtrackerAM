@@ -55,22 +55,20 @@ export async function handleRequest(request, store) {
   const options = expectedETag ? { onlyIfMatch: expectedETag } : { onlyIfNew: true };
   const updatedAt = new Date().toISOString();
 
-  // Use set() with the already-validated JSON string. This uses the documented
-  // conditional-write result ({ modified, etag }) rather than relying on the
-  // setJSON convenience method's return value in the deployed SDK/runtime.
+  // Netlify documents set() as returning { modified, etag }, but a deployed
+  // runtime/SDK can resolve the call without that result. Do not infer failure
+  // or success from the return value alone: verify the persisted value using a
+  // strongly consistent read before deciding what to tell the browser.
   const result = await store.set(STATE_KEY, serialized, {
     ...options,
     metadata: { updatedAt }
   });
 
-  // Never treat an absent/malformed SDK result as a successful save. This also
-  // prevents the previous TypeError when result was undefined.
-  if (!result || typeof result.modified !== "boolean") {
-    return json({ error: "The storage service did not confirm whether the save completed. Please retry after checking sync status." }, 502);
-  }
-
-  if (!result.modified) {
+  if (result && typeof result.modified === "boolean" && result.modified === false) {
     const current = await store.getWithMetadata(STATE_KEY, { type: "json", consistency: "strong" });
+    if (current && JSON.stringify(current.data) === serialized && current.etag) {
+      return json({ ok: true, etag: current.etag, updatedAt: current.metadata?.updatedAt || updatedAt, verified: true });
+    }
     return json({
       error: "A newer copy was saved on another device.",
       state: current?.data || null,
@@ -78,11 +76,27 @@ export async function handleRequest(request, store) {
     }, 409);
   }
 
-  if (!result.etag) {
-    return json({ error: "The storage service saved the data but did not return a version token. Please refresh before editing again." }, 502);
+  if (result && result.modified === true && result.etag) {
+    return json({ ok: true, etag: result.etag, updatedAt });
   }
 
-  return json({ ok: true, etag: result.etag, updatedAt });
+  // Ambiguous SDK result (including undefined) or a missing ETag: confirm the
+  // actual stored content. This handles a completed write whose acknowledgement
+  // was lost, without ever claiming sync based only on a successful Promise.
+  const verified = await store.getWithMetadata(STATE_KEY, { type: "json", consistency: "strong" });
+  if (verified && JSON.stringify(verified.data) === serialized && verified.etag) {
+    return json({ ok: true, etag: verified.etag, updatedAt: verified.metadata?.updatedAt || updatedAt, verified: true });
+  }
+
+  if (verified) {
+    return json({
+      error: "A newer copy was saved on another device.",
+      state: verified.data || null,
+      etag: verified.etag || null
+    }, 409);
+  }
+
+  return json({ error: "The storage service did not confirm whether the save completed. Please retry after checking sync status." }, 502);
 }
 
 export default async function (request) {

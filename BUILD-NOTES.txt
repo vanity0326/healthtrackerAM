@@ -1,6 +1,6 @@
-TONI'S HEALTH PLANNER — VERSION 16
+TONI'S HEALTH PLANNER — VERSION 16.2
 
-Version 16 consolidates the server-save correction from Version 15 with the Apple Health Extractor schema 8 compatibility and repeat-import corrections identified during the audit.
+Version 16.2 consolidates the server-save correction from Version 15 with the Apple Health Extractor schema 8 compatibility and repeat-import corrections identified during the audit.
 
 Apple Health import
 - Accepts Extractor schema versions 5, 6, and 8.
@@ -14,7 +14,8 @@ Apple Health import
 
 Server save correction
 - Uses Netlify Blobs store.set() with validated JSON serialization.
-- Validates the documented conditional-write result before accessing modified or etag.
+- Handles ambiguous/missing SDK acknowledgements with a strongly consistent read-back; only reports success when the stored JSON matches the submitted state and an ETag is present.
+- Preserves conditional-write conflicts and returns the newer shared state/ETag for client-side merge/retry.
 - Preserves onlyIfNew for first-time writes and onlyIfMatch for ETag-guarded updates.
 - Preserves HTTP 409 conflict responses with current shared state and ETag for client-side merge/retry.
 - Uses strong consistency when fetching current state after a conflict.
@@ -32,7 +33,7 @@ Preserved configuration and data
 Local validation
 - JavaScript syntax checks passed.
 - Existing Schema 6 regression test passed (Jan 14 deficit: 1495.29 kcal).
-- Data-sync mocked tests passed: first save, ETag update, conflict, undefined result, storage exception, and invalid state.
+- Data-sync mocked tests passed: first save, ETag update, conditional conflict, ambiguous undefined acknowledgement with successful read-back, ambiguous acknowledgement with a newer remote state, ambiguous acknowledgement with no persisted object, storage exception, and invalid state.
 - Actual user-provided Schema 8 JSON regression test passed: 2,019 valid activity dates, 2,091 combined dates, 1,475 active-energy days, 1,641 resting-energy days, 519 nutrition days, and 615 workouts skipped.
 - Jan 14, 2026 values verified: dietary 1,675.92 kcal, protein 136.6 g, carbohydrate 105 g, fat 80.08 g, resting 2,396.65 kcal, active 774.56 kcal, calculated deficit 1,495.29 kcal.
 - ZIP integrity check passed.
@@ -41,3 +42,18 @@ Not performed
 - Not deployed to Netlify.
 - No live Netlify Blobs write/read or cross-device synchronization test.
 - No production data was modified.
+
+
+Visual layout correction (Version 16.2 revision):
+- Fixed date navigation controls and native date inputs overlapping on Daily Log, Review, and other tabs.
+- Standardized spacing, control widths, minimum widths, and flex sizing across date rows.
+- Review period selector and jump-to-week date input remain separated; controls wrap cleanly on narrow screens.
+
+
+Full-app layout audit — Version 16.2
+- Reviewed shared shell, header, six-tab navigation, page-title/date controls, cards, form grids, metric grids, measurement grids, session rows, summary rows, tables, and footer rules.
+- Added responsive constraints to prevent child content from forcing horizontal overflow.
+- Reworked date controls so navigation buttons keep fixed widths while date and period fields wrap independently.
+- Changed small-screen navigation to a three-column, two-row arrangement so all six sections remain visible.
+- Adjusted measurement forms and source cards for tablet and phone widths; forms collapse to one column on very narrow screens.
+- This was a source/CSS audit. A live browser visual review against the deployed Netlify site and a production sync test have not been performed.
