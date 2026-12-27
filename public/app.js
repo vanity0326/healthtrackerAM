@@ -451,13 +451,28 @@
         : (incoming.activity && Array.isArray(incoming.activity.daily) ? incoming.activity.daily : []);
       if (!activityDays.length) throw new Error("No daily activity records were found in this Apple Health JSON.");
       const nutritionByDate = {};
-      if (incoming.nutrition && incoming.nutrition.daily && !Array.isArray(incoming.nutrition.daily)) Object.assign(nutritionByDate, incoming.nutrition.daily);
+      const nutritionDaily = incoming.nutrition && incoming.nutrition.daily;
+      if (Array.isArray(nutritionDaily)) {
+        nutritionDaily.forEach(x => { if (x && x.date) nutritionByDate[x.date] = x; });
+      } else if (nutritionDaily && typeof nutritionDaily === "object") {
+        Object.assign(nutritionByDate, nutritionDaily);
+      }
       rootDaily.forEach(x => { if (x && x.date && x.nutrition) nutritionByDate[x.date] = x.nutrition; });
+
+      // Schema 6 daily activity rows already contain restingEnergyKcalBySource.
+      // Prefer that daily summary; only aggregate raw resting-energy samples for
+      // dates where the daily summary is absent, so the same energy is never counted twice.
       const restingByDate = {};
+      activityDays.forEach(day => {
+        const bySource = day && day.restingEnergyKcalBySource;
+        if (!day || !/^\d{4}-\d{2}-\d{2}$/.test(day.date || "") || !bySource || typeof bySource !== "object") return;
+        const values = Object.values(bySource).map(Number).filter(Number.isFinite);
+        if (values.length) restingByDate[day.date] = values.reduce((sum, value) => sum + value, 0);
+      });
       const restingRecords = incoming.activity && Array.isArray(incoming.activity.restingEnergyRecords) ? incoming.activity.restingEnergyRecords : [];
       for (let i = 0; i < restingRecords.length; i++) {
         const r = restingRecords[i];
-        if (r && /^\d{4}-\d{2}-\d{2}$/.test(r.date || "") && r.value != null) {
+        if (r && /^\d{4}-\d{2}-\d{2}$/.test(r.date || "") && r.value != null && restingByDate[r.date] == null) {
           const v = Number(r.value);
           if (Number.isFinite(v)) restingByDate[r.date] = (restingByDate[r.date] || 0) + v;
         }
@@ -475,6 +490,10 @@
       if (!window.confirm("Import Apple Health data for " + allDates.length + " dates? Existing manual entries will be preserved. Individual workouts will not be imported.")) { importStatus = "JSON loaded and validated · import cancelled before records were changed."; render(); return; }
       importStatus = "JSON validated · importing " + allDates.length + " dates…"; render();
       let added=0, updated=0, restingDays=0, nutritionDays=0, activeEnergyDays=0;
+      // A prior Apple Health import owns these dedicated fields. On subsequent
+      // imports, refresh them from the new file (e.g. corrected extractor output),
+      // while leaving manually entered Daily Log fields untouched.
+      const refreshPreviouslyImported = !!(state.settings && state.settings.appleHealthImport);
       const activityByDate = {};
       valid.forEach(day => { activityByDate[day.date] = day; });
       for (let i = 0; i < allDates.length; i++) {
@@ -485,18 +504,21 @@
         const activity = activityByDate[date] || {};
         if (activity.activeCalories != null && Number.isFinite(Number(activity.activeCalories))) {
           activeEnergyDays++;
-          if (log.appleHealthActiveCalories == null) { log.appleHealthActiveCalories=Number(activity.activeCalories); changed=true; }
+          const value = Number(activity.activeCalories);
+          if (log.appleHealthActiveCalories == null || (refreshPreviouslyImported && log.appleHealthActiveCalories !== value)) { log.appleHealthActiveCalories=value; changed=true; }
         }
         const resting = restingByDate[date];
         if (resting != null && Number.isFinite(Number(resting))) {
           restingDays++;
-          if (log.restingEnergy == null) { log.restingEnergy=Number(resting); changed=true; }
+          const value = Number(resting);
+          if (log.restingEnergy == null || (refreshPreviouslyImported && log.restingEnergy !== value)) { log.restingEnergy=value; changed=true; }
         }
         const nutrition = nutritionByDate[date] || {};
         const intake = nutrition.caloriesConsumed ?? nutrition.dietaryCalories ?? nutrition.totalCaloriesConsumed ?? nutrition.calories;
         if (intake != null && Number.isFinite(Number(intake))) {
           nutritionDays++;
-          if (log.dietaryCalories == null) { log.dietaryCalories=Number(intake); changed=true; }
+          const value = Number(intake);
+          if (log.dietaryCalories == null || (refreshPreviouslyImported && log.dietaryCalories !== value)) { log.dietaryCalories=value; changed=true; }
         }
         const protein = nutrition.proteinGrams ?? nutrition.protein;
         const carbs = nutrition.carbohydrateGrams ?? nutrition.carbsGrams ?? nutrition.carbs;
@@ -532,6 +554,7 @@
     const prev = button("‹", "date-nav", "shift-week"); prev.dataset.delta = "-1";
     const next = button("›", "date-nav", "shift-week"); next.dataset.delta = "1";
     right.append(prev, node("span", "tag", dateRange(start)), next);
+    right.appendChild(datePicker("reviewDate", start, "Jump to week"));
     const period = field("Review period", "reviewPeriod", state.ui.reviewPeriod || "week", { select: true, options: [{label:"Calendar week",value:"week"},{label:"Last 7 days",value:"7"},{label:"Last 30 days",value:"30"},{label:"This month",value:"month"}] });
     right.appendChild(period);
     app.appendChild(titleBlock("Progress review", "Review activity, consistency, water, and body changes without treating missing entries as zero.", right));
@@ -1394,14 +1417,14 @@
   function downloadBackup() {
     const blob = new Blob([JSON.stringify(state, null, 2)], { type: "application/json" });
     const url = URL.createObjectURL(blob);
-    const a = document.createElement("a"); a.href = url; a.download = "daily-tracker-backup-" + today() + ".json"; a.click();
+    const a = document.createElement("a"); a.href = url; a.download = "tonis-health-planner-backup-" + today() + ".json"; a.click();
     URL.revokeObjectURL(url); notify("Backup downloaded.");
   }
   function downloadCSV() {
     const rows=[["Date","Food Calories","Move Active Calories","Exercise Active Calories","Steps","Water oz","Workout minutes","Workout types","Notes","Rest day"]];
     Object.keys(state.logs).sort().forEach(date=>{const l=state.logs[date]||{}, sessions=l.sessions||[];rows.push([date,l.food??"",l.move??"",sessions.reduce((a,x)=>a+(Number(x.activeCalories)||0),0),l.steps??"",l.waterOz??"",sessions.reduce((a,x)=>a+(Number(x.minutes)||0),0),sessions.map(x=>x.activityType||x.name||"Workout").join("; "),l.notes||"",l.restDay?"Yes":"No"]);});
     const csv=rows.map(r=>r.map(v=>{let x=String(v??"");if(/^[=+@\-]/.test(x))x="'"+x;return '"'+x.replace(/"/g,'""')+'"';}).join(",")).join("\r\n");
-    const blob=new Blob(["\ufeff"+csv],{type:"text/csv;charset=utf-8"});const url=URL.createObjectURL(blob);const a=node("a");a.href=url;a.download="tonis-tracker-history-"+today()+".csv";a.click();URL.revokeObjectURL(url);notify("CSV export downloaded.");
+    const blob=new Blob(["\ufeff"+csv],{type:"text/csv;charset=utf-8"});const url=URL.createObjectURL(blob);const a=node("a");a.href=url;a.download="tonis-health-planner-history-"+today()+".csv";a.click();URL.revokeObjectURL(url);notify("CSV export downloaded.");
   }
   async function restoreBackup(file) {
     try {
@@ -1531,11 +1554,12 @@
     if (e.id === "selectedDate") state.ui.selectedDate = e.value || today();
     else if (e.id === "fluidDate") state.ui.fluidDate = e.value || today();
     else if (e.id === "weightDate") state.ui.weightDate = e.value || monday(today());
+    else if (e.id === "reviewDate") { state.ui.reviewWeek = monday(e.value || today()); state.ui.energyDay = null; }
     else if (e.id === "measurementMonth") state.ui.measurementMonth = e.value || monthString(today());
     else if (e.id === "measurementTypeSelect") state.ui.measurementType = e.value;
     else if (e.id === "historyMonth") state.ui.historyMonth = e.value || monthString(today());
     else if (e.id === "overrideDate") state.ui.overrideDate = e.value || today();
-    else if (e.id === "restoreFile" && e.files && e.files[0]) { restoreBackup(e.files[0]); return; }
+    else if (e.id === "restoreFile" && e.files && e.files[0]) { const file=e.files[0]; restoreBackup(file).finally(function(){ e.value=""; }); return; }
     else if (e.id === "historyImportFile" && e.files && e.files[0]) { importWorkbookHistory(e.files[0]); return; }
     else return;
     save(); render();

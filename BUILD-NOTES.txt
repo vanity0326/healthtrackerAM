@@ -1,25 +1,29 @@
-TONI'S HEALTH PLANNER — VERSION 12
+TONI'S HEALTH PLANNER — VERSION 15
 
-Version 12 changes
-- Apple Health import feedback is now displayed directly below the JSON selection control, including reading, validation, progress, completion, cancellation, and failure states.
-- Import errors are rendered persistently on the More page rather than only appearing as temporary notifications.
-- Corrected Schema Version 6 handling for the actual combined-export structure: root daily rows contain nested activity and nutrition; daily nutrition is also supported from the date-keyed nutrition map.
-- Resting-energy records are aggregated by date. The importer yields periodically during large-record processing so the page can update its progress.
-- Existing manual values are preserved. Individual workouts, steps, and exercise minutes remain excluded from this app.
-- The Review page opens on the current Monday–Sunday week.
-- The Monday weight trend uses compact aligned date/weight rows and adds a direction arrow after the weight when a previous reading exists.
-- Version label, package version, and service-worker cache identity updated to Version 12.
+Version 15 is a targeted correction to the shared-data save function. Version 14 Apple Health Schema 6 import improvements are retained unchanged.
 
-Data safety and compatibility
-- Existing local storage key is retained to preserve existing user data.
-- Existing sync and backup/restore functionality is retained.
-- Apple Health import adds values only where the corresponding app field is empty; it does not overwrite existing manual values.
-- The Apple Health Extractor is not modified.
+Server save correction
+- Replaced `store.setJSON(...)` with `store.set(...)`, passing the validated JSON serialization.
+- Reads and validates the documented conditional-write result before accessing `modified` or `etag`.
+- Preserves `onlyIfNew` for first-time writes and `onlyIfMatch` for ETag-guarded updates.
+- Preserves HTTP 409 conflict responses with current shared state and ETag for the existing client-side merge/retry logic.
+- Uses strong consistency when fetching the current record after a conflict.
+- Catches storage errors at the Netlify function boundary, logs the exception server-side, and returns a controlled 502 response.
+- Does not report success unless the write result confirms modification and supplies an ETag.
 
-Validation
-- JavaScript syntax and JSON/package metadata validation are checked during packaging.
-- The uploaded Schema Version 6 JSON structure was inspected. Browser-based end-to-end import and live Netlify deployment have not been performed in this build environment.
+Preserved behavior
+- Version 14 Apple Health Schema 6 import logic.
+- Existing local storage key, backup format, `/api/data` endpoint, Netlify Blobs store (`daily-health-tracker`), and blob key (`shared-state`).
+- Existing client-side ETag conflict merge/retry flow.
+- No browser storage clearing, Blobs reset, or hosted-data changes.
 
-Deployment
-- Deploy the complete ZIP package to the existing Netlify site. Do not deploy only the public folder; the Netlify functions are required for shared data sync.
-- Back up the current Health Planner data before deploying.
+Validation performed
+- JavaScript syntax checks for the changed function, app.js, and service worker.
+- Existing Apple Health import regression test passed (Jan 14 expected deficit: 1495.29 kcal).
+- New mocked data-sync tests cover first save, ETag update, concurrency conflict, undefined write result, storage exception, and invalid state.
+- ZIP integrity check.
+
+Not performed
+- Not deployed to Netlify.
+- No live Netlify Blobs write/read or cross-device sync test.
+- No production data was modified.

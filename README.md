@@ -1,33 +1,28 @@
-# TONI'S TOTAL TRANSFORMATION TRACKER — Version 9.0
+# Toni's Health Planner — Version 15
 
-Version 9.0 builds on the Version 8 tracker. It preserves the Daily Log and separate Hydration tab, historical records, existing weekly metrics, backup/restore, and Netlify Blobs cross-device synchronization.
+Version 15 fixes the server-side shared-data save handler while retaining the Version 14 Apple Health Schema 6 import improvements.
 
-## Version 9 changes
+## Version 15 changes
+- Replaces the `setJSON()` write with `set()` using the already validated JSON string, so the function consumes the documented conditional-write result (`modified` and `etag`).
+- Preserves first-save `onlyIfNew` behavior and ETag-based `onlyIfMatch` updates.
+- Handles missing or malformed write results explicitly instead of throwing while reading `result.modified`.
+- Returns the current shared state and ETag on a genuine concurrency conflict so the existing browser merge/retry flow remains intact.
+- Catches storage exceptions at the function boundary, logs diagnostic details in Netlify, and returns a controlled 502 response rather than an unhandled invocation error.
+- Uses strong consistency when reading the current record after a conflict.
+- Keeps the existing local storage key, backup format, `/api/data` endpoint, Blobs store name, and Version 14 Apple Health import behavior.
 
-- Review opens to the current Monday–Sunday calendar week on each new app session. During a session, the user can still navigate to earlier/later weeks and choose other review periods.
-- A calendar day is green only when all four core Daily Log metrics have saved entries: Food, Exercise, Move, and Steps. Explicitly saved zero values count. An explicit no-workout/rest-day entry counts as Exercise = 0. Hydration, notes, weigh-ins, and measurements alone do not count.
-- The global sync indicator distinguishes a genuine unsynced local change from a temporary failed connection check after a previous successful sync. When there are no pending local changes and a prior successful sync is known, a failed check displays “Last synced across devices · connection retrying” instead of incorrectly implying the saved data is not synced. If local changes remain pending, “Saved here · sync unavailable” remains appropriate. The latest sync error is available as the header status tooltip.
-
-## Preserved functionality
-
-- Daily Log with previous-day default and date selection.
-- Separate Hydration tab and independent fluid date.
-- Water, diet soda, regular soda, tea, juice, and other beverage categories.
-- Food, Move, Exercise sessions, Steps, weekly progress, Review, Weight, Measures, Notes, backup/restore, and reminders.
-- Existing schema version 1 and historical data structures; no destructive migration is introduced.
-- Netlify Function `/api/data` with Netlify Blobs shared state and conditional ETag writes.
+## Data and compatibility
+- Retains `daily-health-tracker-v1` local storage and the existing `daily-health-tracker` Netlify Blobs store with key `shared-state`.
+- Does not clear browser storage, reset the Blobs store, or modify hosted data.
+- The app remains compatible with the existing Version 14 data format.
 
 ## Deployment
+Back up Health Planner data first. Deploy the complete package to the existing Netlify site, including `netlify/functions`; do not deploy only `public`. Keep the existing site, environment variables, and Blobs store. After deployment, verify `/api/data` GET, a save, a subsequent update, and cross-device synchronization.
 
-Deploy the complete package to the existing Netlify site. Keep the publish directory set to `public` and the functions directory set to `netlify/functions` as configured in `netlify.toml`. Do not deploy only the `public` folder: the `/api/data` function is required for cross-device sync. Netlify Blobs must be available to the deployed function.
-
-This package does not deploy itself and does not modify hosted records. Back up the existing tracker data before deployment. After deployment, verify that `/api/data` responds, that a test entry saved on one device appears on the other, and that the global sync indicator reports the actual sync state.
-
-## Run locally
-
+## Local run
 1. Install Node.js 22.13.0 or later.
 2. Run `npm install`.
 3. Run `npm run dev`.
-4. Open the local address shown by Netlify CLI.
+4. Open the local address reported by Netlify CLI.
 
-Cross-device sync requires the HTTPS Netlify deployment and the configured Netlify Blobs service.
+Cross-device sync requires the HTTPS Netlify deployment and configured Netlify Blobs service.

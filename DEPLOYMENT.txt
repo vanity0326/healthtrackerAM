@@ -1,12 +1,22 @@
-TONI'S TOTAL TRANSFORMATION TRACKER — VERSION 9.0.0
+TONI'S HEALTH PLANNER — VERSION 15
 
-Deploy the complete contents of this package to the existing Netlify site. Keep `public` as the publish directory and `netlify/functions` as the functions directory. The included netlify.toml already sets both.
+Deploy the complete contents of this package to the existing Netlify site. Keep `public` as the publish directory and `netlify/functions` as the functions directory, as configured in netlify.toml.
 
 IMPORTANT:
-- Deploy the complete package, not only the public folder. The Netlify function at netlify/functions/data.mjs provides /api/data.
-- Confirm Netlify Blobs is available to the deployed function.
-- Back up existing tracker data before deployment.
+- Back up Health Planner data before deployment.
+- Deploy the complete package, not only the public folder.
+- Keep the existing Netlify site, environment variables, and Netlify Blobs store.
+- Do not clear browser storage or reset the shared Netlify Blobs store.
 - This package does not deploy itself and does not modify hosted records.
-- Do not clear browser storage or reset the shared Netlify Blobs store during upgrade.
 
-After deployment, verify the current-week display, four-metric consistency status, and a cross-device hydration or Daily Log test. Check the header sync status on both devices.
+Version 15 corrects the `/api/data` save handler's handling of the Netlify Blobs write result. It preserves conditional create/update behavior and the existing ETag conflict-merge protocol. It also retains Version 14 Apple Health Schema 6 import handling.
+
+After deployment, verify:
+1. The app displays Version 15.
+2. GET `/api/data` returns the existing shared state.
+3. A normal edit saves successfully and survives a page reload.
+4. A second device can retrieve the saved edit.
+5. A subsequent edit from either device saves without overwriting newer data.
+6. Netlify function logs show no `Cannot read properties of undefined (reading 'modified')` errors.
+
+Do not import or re-import Apple Health data as part of this server fix unless separately intended.

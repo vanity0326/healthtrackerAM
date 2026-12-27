@@ -1,10 +1,13 @@
 {
   "name": "daily-health-tracker",
-  "version": "12.0.0",
+  "version": "15.0.0",
   "private": true,
   "type": "module",
   "scripts": {
-    "dev": "netlify dev"
+    "dev": "netlify dev",
+    "test:sync": "node test-data-sync.mjs",
+    "test:import": "node test-import-regression.mjs",
+    "test": "npm run test:sync && npm run test:import"
   },
   "dependencies": {
     "@netlify/blobs": "^8.1.0",
