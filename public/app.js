@@ -429,8 +429,13 @@
   }
   async function importAppleHealth(file) {
     try {
-      const incoming=JSON.parse(await file.text());
-      if (!incoming || incoming.schemaVersion !== 5 || !Array.isArray(incoming.daily)) throw new Error("Select an Apple Health import JSON file created by the Apple Health Extractor.");
+      if (!file || !/\.json$/i.test(file.name || "")) throw new Error("Choose the .json export created by the Apple Health Extractor.");
+      const raw = await file.text();
+      if (!raw || !raw.trim()) throw new Error("The selected JSON file is empty.");
+      let incoming;
+      try { incoming = JSON.parse(raw); }
+      catch (_) { throw new Error("The selected file is not valid JSON. Recreate the export with the Apple Health Extractor and try again."); }
+      if (!incoming || incoming.schemaVersion !== 5 || !Array.isArray(incoming.daily)) throw new Error("This JSON file is not a supported Apple Health Extractor export (schema version 5 with a daily records list is required).");
       const valid=incoming.daily.filter(x=>x && /^\d{4}-\d{2}-\d{2}$/.test(x.date));
       if (!valid.length) throw new Error("No dated daily records were found in this file.");
       const withEnergy=valid.filter(x=>Number.isFinite(Number(x.activeCalories)) && x.activeCalories !== null).length;
@@ -1453,10 +1458,24 @@
     else if (e.id === "overrideDate") state.ui.overrideDate = e.value || today();
     else if (e.id === "restoreFile" && e.files && e.files[0]) { restoreBackup(e.files[0]); return; }
     else if (e.id === "historyImportFile" && e.files && e.files[0]) { importWorkbookHistory(e.files[0]); return; }
-    else if (e.id === "appleHealthImportFile" && e.files && e.files[0]) { importAppleHealth(e.files[0]); e.value=""; return; }
     else return;
     save(); render();
   });
+  // Keep the Apple Health file handler on document rather than the replaceable
+  // view container. This ensures the selected file is handled even when the
+  // More view is rebuilt while the native file picker is open.
+  document.addEventListener("change", function (event) {
+    const input = event.target;
+    if (!(input instanceof HTMLInputElement) || input.id !== "appleHealthImportFile") return;
+    const file = input.files && input.files[0];
+    if (!file) return;
+    input.disabled = true;
+    importAppleHealth(file).finally(function () {
+      input.value = "";
+      input.disabled = false;
+    });
+  });
+
   app.addEventListener("submit", async function (event) {
     const f = event.target;
     if (!(f instanceof HTMLFormElement)) return;

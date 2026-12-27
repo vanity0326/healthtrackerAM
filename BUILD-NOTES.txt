@@ -15,6 +15,12 @@ Important source-data limitation
 
 The AppleHealth_Import_PENDING(2).json supplied with this build contains daily activeCalories and ActivitySummary data, but does not contain resting-energy or dietary nutrition fields. It has 360 daily records. Therefore, importing this exact file can populate active energy, but cannot yet produce daily calorie deficits. The Version 10 receiving importer is prepared to accept resting-energy and Lose It! nutrition fields if they are included in a compatible JSON payload. The current JSON's 422 individual workout records are deliberately skipped.
 
+Version 10.0.1 import reliability fix
+
+- Moved Apple Health file-selection handling to a document-level change listener so it is not dependent on the replaceable More-view container.
+- Added explicit checks and clearer messages for empty, malformed, or unsupported JSON files.
+- The selected file control is reset after each import attempt so the same file can be selected again.
+
 Validation
 
 - JavaScript syntax check passed with Node.js.
