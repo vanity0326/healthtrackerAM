@@ -217,3 +217,17 @@ th:first-child, td:first-child { text-align:left; }
 @media(max-width:390px){.flask-wrap{gap:12px}.fluid-flask{width:108px;flex-basis:108px}.fluid-total{font-size:24px}}
 
 .daily-save-status { margin: 9px 0 0; color: var(--sage); font-size: 12px; font-weight: 650; }
+
+/* Version 10 calorie-balance calendar */
+.deficit-calendar{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:7px;margin:14px 0 10px}
+.deficit-day{display:grid;justify-items:center;gap:4px;min-width:0;padding:10px 2px;border:1px solid #E7DCB7;border-radius:12px;background:#F7F3E5;color:var(--ink);cursor:pointer}
+.deficit-day .heart{font-size:25px;line-height:1.1;color:#A33D52}
+.deficit-day.no-data .heart{color:#B8B8B8}
+.deficit-day .dow{font-size:10px;color:var(--muted);font-weight:650}
+.deficit-day .deficit-value{font-size:10px;font-variant-numeric:tabular-nums}
+.deficit-week-total{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:13px;border-radius:12px;background:#F3F0E2}
+.deficit-week-total span{font-size:12px;color:var(--muted)}
+.deficit-week-total strong{font-size:19px;font-variant-numeric:tabular-nums}
+@media(max-width:440px){.deficit-calendar{gap:4px}.deficit-day{padding:8px 1px}.deficit-day .heart{font-size:22px}.deficit-day .deficit-value{font-size:9px}}
+
+.energy-source-summary{margin-top:12px;padding:12px;border-radius:11px;background:#F3F0E2}.energy-source-summary strong{font-size:14px}.energy-source-summary p{margin:5px 0 0}

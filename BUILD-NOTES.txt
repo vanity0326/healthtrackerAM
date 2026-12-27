@@ -1,14 +1,27 @@
-Version 9.0.0 — current-week, consistency, and synchronization-status correction
+TONI'S HEALTH PLANNER — VERSION 10.0.0
 
-- Review now initializes to the current Monday–Sunday calendar week on app launch. Previous/next week navigation remains available during the session.
-- Consistency calendar green status now requires an actual saved entry for all four core Daily Log metrics: Food, Exercise, Move, and Steps. Explicit numeric zero counts as an entry. For Exercise, an explicitly saved no-workout/rest-day record counts as zero; a missing Exercise entry does not. Hydration, notes, weigh-ins, and measurements alone never make a day green.
-- Refined the global sync indicator. A transient failed connection check after a previously successful sync no longer falsely reports that saved data is unsynced when there are no pending local changes. It reports that the last sync succeeded and the connection is retrying. If there are unsynced local changes, the existing “Saved here · sync unavailable” warning remains. Successful reads/writes refresh the last-successful-sync timestamp. The actual server error is retained internally for diagnosis.
-- Preserved Version 8 navigation, Daily Log, Hydration tab, beverage categories including regular soda, historical logs, data schema, Netlify Blobs endpoint, ETag conflict handling, backup/restore, and existing functionality.
-- Updated visible app version, package version, and service-worker cache identity to Version 9.0.0.
+Version 10 foundation
 
-Validation performed: JavaScript syntax check, JSON/package validation, and ZIP integrity check. No live deployment was performed. A live Netlify/browser end-to-end sync test was not possible in this build environment; the sync-status correction is based on code-path review and should be verified after deployment. Existing browser and shared records are not modified by packaging this release.
+- Adds an Apple Health JSON receiving/import workflow inside Health Planner. It accepts the existing Apple Health Extractor schemaVersion 5 JSON format; the extractor itself is not changed.
+- Imports daily all-day Active Energy into a separate appleHealthActiveCalories field. Existing manually entered data is preserved; imported fields only fill empty values.
+- Supports optional daily resting-energy, dietary-calorie, protein, carbohydrate, and fat fields when those fields are present in a future/current compatible JSON payload.
+- Does not import steps, exercise minutes, or individual workout records. Workout records remain in the separate training app.
+- Simplifies Daily Log to manual food total plus a read-only Apple Health active-energy status; preserves notes, hydration, weight, measurements, backup/restore, historical records, and existing sync architecture.
+- Adds a weekly calorie-balance heart calendar to Review. A daily deficit is calculated only when food intake, resting energy, and active energy are all present. Missing values are never treated as zero. The calendar shows a weekly total and permits tapping a day for the full energy breakdown.
+- Retains prior stored fields and schemaVersion 1 to avoid a destructive data migration. Legacy workout, step, and Move records remain in existing records but are no longer the primary Health Planner entry workflow.
+- Updates visible app version, package version, and service-worker cache identity to Version 10.0.0.
 
+Important source-data limitation
 
-Version 9.0.1 focused repair:
-- Prevent background synchronization refreshes from re-rendering the app while a Weight, measurement-entry, or measurement-type form is actively being edited. This preserves unsaved field values during periodic/focus/visibility sync checks.
-- No data migration, recovery, or feature additions.
+The AppleHealth_Import_PENDING(2).json supplied with this build contains daily activeCalories and ActivitySummary data, but does not contain resting-energy or dietary nutrition fields. It has 360 daily records. Therefore, importing this exact file can populate active energy, but cannot yet produce daily calorie deficits. The Version 10 receiving importer is prepared to accept resting-energy and Lose It! nutrition fields if they are included in a compatible JSON payload. The current JSON's 422 individual workout records are deliberately skipped.
+
+Validation
+
+- JavaScript syntax check passed with Node.js.
+- package.json and manifest.webmanifest JSON validation passed.
+- ZIP integrity check performed after packaging.
+- No live deployment was performed. Existing hosted records and local browser data are not modified by packaging this release.
+
+Deployment
+
+Deploy the complete package to the existing Health Planner Netlify site. Keep publish directory `public` and functions directory `netlify/functions` as configured in netlify.toml. Do not deploy only the public folder: the /api/data function is required for cross-device sync. Back up current tracker data before deployment, then test import and cross-device synchronization.

@@ -200,7 +200,10 @@
   function hasEntry(log) {
     return !!log && (getMetric(log, "food") !== null || getMetric(log, "move") !== null ||
       getMetric(log, "steps") !== null || Number(log.waterOz) > 0 || !!String(log.notes || "").trim() || log.exerciseLogged === true ||
-      !!(log.sessions && log.sessions.length) || !!log.historicalActivityType || log.restDay === true);
+      !!(log.sessions && log.sessions.length) || !!log.historicalActivityType || log.restDay === true ||
+      log.appleHealthActiveCalories !== null && log.appleHealthActiveCalories !== undefined ||
+      log.restingEnergy !== null && log.restingEnergy !== undefined ||
+      log.dietaryCalories !== null && log.dietaryCalories !== undefined);
   }
   // A green consistency day means all four core Daily Log metrics were explicitly recorded.
   // Numeric zero is a valid saved value; blank/missing values are not. Exercise zero is
@@ -297,7 +300,7 @@
     const target = getTargets(date);
     const log = state.logs[date] || {};
     const totals = weekData(weekStart);
-    const foodValue = getMetric(log, "food");
+    const foodValue = log.dietaryCalories != null ? Number(log.dietaryCalories) : getMetric(log, "food");
     app.appendChild(titleBlock("Daily Log", fmt(date, { weekday: "long", month: "long", day: "numeric", year: "numeric" }), makeDateActions(date)));
     addFlash(app);
     const status = node("div", "log-status");
@@ -327,53 +330,17 @@
     const hiddenDate = document.createElement("input"); hiddenDate.type = "hidden"; hiddenDate.name = "date"; hiddenDate.value = date;
     dailyForm.appendChild(hiddenDate);
     const inputGrid = node("div", "form-grid");
-    inputGrid.append(
-      field("Food total (calories)", "food", log.food, { placeholder: "One total for the day" }),
-      field("Move · all-day Active Calories", "move", log.move, { placeholder: "From Apple Fitness" }),
-      field("Steps", "steps", log.steps, { placeholder: "Daily total" })
-    );
+    inputGrid.append(field("Food total (calories)", "food", log.dietaryCalories != null ? log.dietaryCalories : log.food, { placeholder: "Enter daily total from Lose It! if not imported" }));
     dailyForm.appendChild(inputGrid);
-    const noWorkoutLabel = node("label", "form-check");
-    const noWorkout = document.createElement("input");
-    noWorkout.type = "checkbox"; noWorkout.name = "noWorkout"; noWorkout.checked = !!log.noWorkout;
-    noWorkout.disabled = !!(log.sessions && log.sessions.length);
-    noWorkoutLabel.append(noWorkout, node("span", "", "No workout on this date (record 0 Active Calories)"));
-    dailyForm.append(noWorkoutLabel);
+    const energyInfo=node("div","energy-source-summary");
+    const activeValue=log.appleHealthActiveCalories;
+    energyInfo.append(node("strong","",activeValue==null?"Apple Health active energy not imported":number(activeValue)+" active calories"),node("p","hint",activeValue==null?"Import your Apple Health JSON under More to bring in all-day active energy.":"Imported from Apple Health. Workout details remain in Total Training Tracker."));
+    dailyForm.appendChild(energyInfo);
     const saveDaily = button("Save daily entries", "primary-button"); saveDaily.type = "submit";
     dailyForm.appendChild(saveDaily);
     const dailySaveStatus = node("p", "daily-save-status", state.ui.dailySaveAt ? "Saved successfully on this device · " + new Date(state.ui.dailySaveAt).toLocaleString() : "Not saved yet");
     dailySaveStatus.id = "dailySaveStatus";
     dailyForm.appendChild(dailySaveStatus); app.appendChild(dailyForm);
-
-    const sessions = log.sessions || [];
-    const exerciseTotal = getMetric(log, "exercise");
-    const workoutCard = card("Exercise sessions", "Record workout Active Calories from Apple Fitness. Multiple sessions add together.");
-    workoutCard.appendChild(node("div", "weekly-total", (exerciseTotal === null ? "No exercise entry" : number(exerciseTotal) + " Active Calories for this date") + " · " + number(target.exercise) + " per week"));
-    if (sessions.length) {
-      const list = node("div", "session-list");
-      sessions.forEach(function (session) {
-        const row = node("div", "session-row");
-        const details = node("div");
-        details.append(node("strong", "", session.name || "Workout"), node("small", "", number(session.activeCalories) + " Active Calories" + (session.source === "spreadsheet" ? " · imported daily total" : "")));
-        const remove = button("Remove", "remove", "remove-session");
-        remove.dataset.id = session.id; remove.dataset.date = date;
-        row.append(details, remove); list.appendChild(row);
-      });
-      workoutCard.appendChild(list);
-    } else workoutCard.appendChild(empty(log.noWorkout ? "No workout recorded for this day." : "No workout sessions entered for this day."));
-    const workoutForm = form("workoutForm", "");
-    const workoutDate = document.createElement("input"); workoutDate.type = "hidden"; workoutDate.name = "date"; workoutDate.value = date;
-    workoutForm.appendChild(workoutDate);
-    const workoutFields = node("div", "form-grid");
-    workoutFields.append(field("Workout", "name", "", { type: "text", maxlength: 60, placeholder: "e.g., Pilates reformer" }));
-    workoutFields.append(field("Activity type", "activityType", "other", { select: true, options: [{label:"Pilates",value:"Pilates"},{label:"Walking",value:"Walking"},{label:"Strength",value:"Strength"},{label:"Core",value:"Core"},{label:"Mobility",value:"Mobility"},{label:"Other",value:"other"}] }));
-    workoutFields.append(field("Active Calories", "activeCalories", "", { placeholder: "From workout details" }));
-    workoutFields.append(field("Minutes", "minutes", "", { placeholder: "Optional duration" }));
-    workoutForm.appendChild(workoutFields);
-    const addWorkout = button("Add workout session", "secondary-button"); addWorkout.type = "submit";
-    workoutForm.appendChild(addWorkout); workoutCard.appendChild(workoutForm);
-    workoutCard.appendChild(node("p", "hint", "Move is the all-day Active Calories total. Exercise is workout-only and kept separate."));
-    app.appendChild(workoutCard);
 
     const notesCard = card("Daily notes & recovery", "Optional observations: energy, sleep, soreness, Pilates, water retention, or a planned rest day.");
     const notesForm = form("notesForm", "");
@@ -418,6 +385,76 @@
     const from = addDays(latest, -28);
     return dates.filter(function (d) { return d >= from; });
   }
+  function dailyEnergy(date) {
+    const log = state.logs[date] || {};
+    const intake = log.dietaryCalories != null ? Number(log.dietaryCalories) : (log.food != null ? Number(log.food) : null);
+    const resting = log.restingEnergy != null ? Number(log.restingEnergy) : null;
+    const active = log.appleHealthActiveCalories != null ? Number(log.appleHealthActiveCalories) : (log.move != null ? Number(log.move) : null);
+    if (![intake, resting, active].every(v => v !== null && Number.isFinite(v))) return null;
+    return { intake, resting, active, burned: resting + active, deficit: resting + active - intake };
+  }
+  function renderDeficitCalendar(start) {
+    const cardBox = card("Calorie balance", "Daily intake compared with resting and active energy. Missing source data stays blank—not zero.");
+    const days = daysOf(start);
+    let weekly = 0, count = 0;
+    const grid = node("div", "deficit-calendar");
+    days.forEach(date => {
+      const e = dailyEnergy(date);
+      if (e) { weekly += e.deficit; count += 1; }
+      const cell = button("", "deficit-day " + (!e ? "no-data" : e.deficit > 0 ? "deficit" : "no-deficit"), "show-energy-day");
+      cell.dataset.date = date;
+      cell.setAttribute("aria-label", fmt(date,{weekday:"long",month:"long",day:"numeric"}) + (e ? ", calorie balance " + number(e.deficit) + " calories" : ", calorie balance unavailable"));
+      cell.appendChild(node("span", "heart", !e ? "♡" : e.deficit > 0 ? "♥" : "♡"));
+      cell.appendChild(node("span", "dow", shortDay(date)));
+      cell.appendChild(node("strong", "deficit-value", e ? (e.deficit > 0 ? "−" : "+") + number(Math.abs(e.deficit)) : "—"));
+      grid.appendChild(cell);
+    });
+    cardBox.appendChild(grid);
+    const total = node("div", "deficit-week-total");
+    total.append(node("span", "", "Weekly accumulated calorie deficit"), node("strong", "", count ? number(weekly) + " cal · " + count + "/7 days" : "Not available yet"));
+    cardBox.appendChild(total);
+    cardBox.appendChild(node("p", "hint", "Filled heart: a calorie deficit. Outlined heart: maintenance or surplus. Gray heart: missing intake or energy data. Tap a day for the breakdown."));
+    app.appendChild(cardBox);
+  }
+  function renderEnergyDay(date) {
+    const e = dailyEnergy(date);
+    const box = card("Calorie balance · " + fmt(date,{weekday:"long",month:"long",day:"numeric",year:"numeric"}), "Daily energy breakdown");
+    if (!e) box.appendChild(messageNode("A complete calculation needs food calories, resting energy, and active energy for this date. No missing value is treated as zero.", true));
+    else {
+      [["Food consumed",e.intake],["Resting energy",e.resting],["Active energy",e.active],["Total energy burned",e.burned],[e.deficit >= 0 ? "Calorie deficit" : "Calorie surplus",Math.abs(e.deficit)]].forEach(([label,value])=>{
+        const row=node("div","list-row");row.append(node("span","",label),node("strong","",number(value)+" cal"));box.appendChild(row);
+      });
+    }
+    const close=button("Close breakdown","text-button","close-energy-day");box.appendChild(close);app.appendChild(box);
+  }
+  async function importAppleHealth(file) {
+    try {
+      const incoming=JSON.parse(await file.text());
+      if (!incoming || incoming.schemaVersion !== 5 || !Array.isArray(incoming.daily)) throw new Error("Select an Apple Health import JSON file created by the Apple Health Extractor.");
+      const valid=incoming.daily.filter(x=>x && /^\d{4}-\d{2}-\d{2}$/.test(x.date));
+      if (!valid.length) throw new Error("No dated daily records were found in this file.");
+      const withEnergy=valid.filter(x=>Number.isFinite(Number(x.activeCalories)) && x.activeCalories !== null).length;
+      if (!window.confirm("Import " + valid.length + " Apple Health daily records? Existing manual entries will be preserved. Workout records will not be imported.")) return;
+      let added=0, updated=0, restingDays=0, nutritionDays=0;
+      valid.forEach(day=>{
+        const log=state.logs[day.date] || {sessions:[]};
+        let changed=false;
+        if (day.activeCalories !== null && day.activeCalories !== undefined && log.appleHealthActiveCalories == null) { log.appleHealthActiveCalories=Number(day.activeCalories); changed=true; }
+        const resting=day.restingEnergy ?? day.restingCalories ?? day.basalEnergy;
+        if (resting !== null && resting !== undefined && Number.isFinite(Number(resting))) { restingDays+=1; if (log.restingEnergy == null) { log.restingEnergy=Number(resting); changed=true; } }
+        const nutrition=day.nutrition || day.dietary || {};
+        const intake=day.dietaryCalories ?? day.totalCaloriesConsumed ?? nutrition.calories;
+        if (intake !== null && intake !== undefined && Number.isFinite(Number(intake))) { nutritionDays+=1; if (log.dietaryCalories == null) { log.dietaryCalories=Number(intake); changed=true; } }
+        [["proteinGrams",day.proteinGrams ?? nutrition.protein],["carbsGrams",day.carbsGrams ?? nutrition.carbs],["fatGrams",day.fatGrams ?? nutrition.fat]].forEach(([key,val])=>{if(val!==null&&val!==undefined&&Number.isFinite(Number(val))&&log[key]==null){log[key]=Number(val);changed=true;}});
+        if (changed) { state.logs[day.date]=log; updated+=1; }
+        else if (state.logs[day.date]) { /* existing record retained */ }
+        else { state.logs[day.date]=log; added+=1; }
+      });
+      state.settings.appleHealthImport={generatedAt:incoming.generatedAt||null,sourceFile:incoming.sourceFile||null,importedAt:new Date().toISOString(),dailyRecords:valid.length,activeEnergyDays:withEnergy,restingEnergyDays:restingDays,nutritionDays:nutritionDays,workoutsSkipped:Array.isArray(incoming.workouts)?incoming.workouts.length:0};
+      save();render();notify("Apple Health import complete. " + valid.length + " daily records reviewed; existing manual entries preserved. Workout records were skipped.");
+    } catch(err) { notify(err.message || "Could not import Apple Health data."); }
+  }
+
   function renderReview() {
     const start = state.ui.reviewWeek || monday(today());
     const targets = getTargets(start);
@@ -429,17 +466,12 @@
     right.appendChild(period);
     app.appendChild(titleBlock("Progress review", "Review activity, consistency, water, and body changes without treating missing entries as zero.", right));
     addFlash(app);
+    renderDeficitCalendar(start);
+    if (state.ui.energyDay) renderEnergyDay(state.ui.energyDay);
     const rangeStart = (state.ui.reviewPeriod === "7" || state.ui.reviewPeriod === "30") ? addDays(today(), -(Number(state.ui.reviewPeriod)-1)) : (state.ui.reviewPeriod === "month" ? today().slice(0,7)+"-01" : start);
     const rangeEnd = state.ui.reviewPeriod === "week" || !state.ui.reviewPeriod ? addDays(start,6) : today();
     const dates = []; for (let d=rangeStart; d<=rangeEnd; d=addDays(d,1)) dates.push(d);
-    const consistency = card("Consistency calendar", "Green means all four core Daily Log metrics—Food, Exercise, Move, and Steps—have saved entries. An explicitly recorded zero counts. Hydration, notes, weight, and measurements do not count.");
-    const cal = node("div","day-strip"); dates.slice(-35).forEach(d=>{const l=state.logs[d]||{};const marked=hasAllCoreMetrics(l);const cell=button(fmt(d,{month:"numeric",day:"numeric"}),"day-cell "+(marked?"recorded":"empty"),"edit-date");cell.dataset.date=d;cell.appendChild(node("span","dow",shortDay(d)));cal.appendChild(cell);}); consistency.appendChild(cal);app.appendChild(consistency);
-    const c = card(state.ui.reviewPeriod === "week" ? "Progress this week" : "Calendar-week snapshot", "Calendar-week totals are shown here; the dashboard below follows your selected review period. Missing entries are not zero.");
-    reviewMetric(c, "Food", "food", targets.food, "calories", start);
-    reviewMetric(c, "Move", "move", targets.move, "calories", start);
-    reviewMetric(c, "Exercise · Active Calories", "exercise", targets.exercise, "Active Calories", start);
-    reviewMetric(c, "Steps", "steps", targets.steps, "steps", start);
-    app.appendChild(c);
+
     const trend = card("Four-week weight trend", "Monday readings from your Withings scale.");
     trend.appendChild(node("div", "tag", "Goal: lose " + number(state.settings.weightLossGoalPerWeek, 1) + " lb/week"));
     const points = lastMondayWeights(start);
@@ -470,25 +502,13 @@
     }
     app.appendChild(trend);
     const logs = dates.map(d=>state.logs[d] || {});
-    const sumOf = key => logs.reduce((n,l)=>n+(Number(l[key])||0),0);
-    const exerciseCalories = logs.reduce((n,l)=>n+(l.sessions||[]).reduce((a,x)=>a+(Number(x.activeCalories)||0),0),0);
-    const exerciseMinutes = logs.reduce((n,l)=>n+(l.sessions||[]).reduce((a,x)=>a+(Number(x.minutes)||0),0),0);
-    const exerciseDays = logs.filter(l=>(l.sessions||[]).length>0 || l.exerciseLogged===true).length;
     const waterAmount = l => l.beverages ? Object.values(l.beverages).reduce((n,v)=>n+(Number(v)||0),0) : (Number(l.waterOz)||0);
     const waterDays = logs.filter(l=>waterAmount(l)>0).length;
     const waterTotal = logs.reduce((n,l)=>n+waterAmount(l),0);
-    const dash = card("Progress dashboard", fmt(rangeStart,{month:"short",day:"numeric"})+" – "+fmt(rangeEnd,{month:"short",day:"numeric",year:"numeric"}));
+    const dash = card("Hydration summary", fmt(rangeStart,{month:"short",day:"numeric"})+" – "+fmt(rangeEnd,{month:"short",day:"numeric",year:"numeric"}));
     const grid = node("div","metrics-grid");
-    [["Exercise days",exerciseDays+" / "+dates.length],["Workout Active Calories",number(exerciseCalories)],["Workout minutes",number(exerciseMinutes)],["Water",number(waterTotal)+" oz"],["Water average",waterDays?number(waterTotal/waterDays,1)+" oz / recorded day":"—"],["Water days",waterDays+" / "+dates.length]].forEach(([k,v])=>{const m=node("div","metric-card");m.append(node("span","metric-name",k),node("span","metric-number",v));grid.appendChild(m);});
-    dash.appendChild(grid); dash.appendChild(node("p","hint","Exercise calories count workout sessions only; Move remains the separate all-day total. Blank days are not counted as zero.")); app.appendChild(dash);
-    const priorEnd = addDays(rangeStart,-1), spanDays=dates.length, priorStart=addDays(priorEnd,-(spanDays-1));
-    const priorLogs=[]; for(let d=priorStart;d<=priorEnd;d=addDays(d,1)) priorLogs.push(state.logs[d]||{});
-    const priorEx=priorLogs.reduce((n,l)=>n+(l.sessions||[]).reduce((a,x)=>a+(Number(x.activeCalories)||0),0),0);
-    const priorMin=priorLogs.reduce((n,l)=>n+(l.sessions||[]).reduce((a,x)=>a+(Number(x.minutes)||0),0),0);
-    const priorWater=priorLogs.reduce((n,l)=>n+(l.beverages?Object.values(l.beverages).reduce((a,v)=>a+(Number(v)||0),0):(Number(l.waterOz)||0)),0);
-    const compare=card("Period comparison", "Current selected period compared with the immediately preceding period of the same length.");
-    [["Workout Active Calories",exerciseCalories,priorEx],["Workout minutes",exerciseMinutes,priorMin],["Water ounces",waterTotal,priorWater]].forEach(([label,cur,prev])=>{const row=node("div","list-row");row.append(node("span","",label),node("strong","",number(cur)+" vs "+number(prev)+(cur===prev?" · unchanged":cur>prev?" · higher":" · lower")));compare.appendChild(row);});
-    app.appendChild(compare);
+    [["Total fluids",number(waterTotal)+" oz"],["Average per recorded day",waterDays?number(waterTotal/waterDays,1)+" oz":"—"],["Days with fluids",waterDays+" / "+dates.length]].forEach(([k,v])=>{const m=node("div","metric-card");m.append(node("span","metric-name",k),node("span","metric-number",v));grid.appendChild(m);});
+    dash.appendChild(grid); app.appendChild(dash);
     const notesHistory=card("Notes history", "Your saved daily observations, newest first.");
     const noteDays=Object.keys(state.logs).filter(d=>String(state.logs[d].notes||"").trim()).sort().reverse();
     if(!noteDays.length) notesHistory.appendChild(empty("No saved notes yet."));
@@ -823,8 +843,17 @@
   function renderMore() {
     const start = nextMonday(today());
     const targets = getTargets(start);
-    app.appendChild(titleBlock("More", "Targets, reminders, history, and backup."));
+    app.appendChild(titleBlock("More", "Apple Health import, reminders, history, and backup."));
     addFlash(app);
+    const healthImportCard = card("Apple Health import", "Import the daily JSON file from your existing Apple Health Extractor. This app receives the file; it does not change the extractor.");
+    healthImportCard.appendChild(node("p", "hint", "Daily active energy is imported for calorie-balance calculations. Resting energy and Lose It! nutrition are imported when those fields are present in the JSON. Steps and exercise minutes are intentionally not imported here, and individual workouts are skipped because they belong in your training app."));
+    const importRow=node("div","button-row");
+    const importButton=button("Choose Apple Health JSON", "primary-button", "open-apple-health-import");
+    const importFile=document.createElement("input");importFile.type="file";importFile.accept=".json,application/json";importFile.id="appleHealthImportFile";importFile.className="hidden";
+    importRow.append(importButton,importFile);healthImportCard.appendChild(importRow);
+    const ah=state.settings.appleHealthImport;
+    healthImportCard.appendChild(node("p","hint",ah ? "Last imported " + number(ah.dailyRecords||0) + " daily records · " + number(ah.activeEnergyDays||0) + " with active energy · " + number(ah.restingEnergyDays||0) + " with resting energy · " + number(ah.nutritionDays||0) + " with nutrition · " + number(ah.workoutsSkipped||0) + " workouts skipped." : "No Apple Health file imported yet."));
+    app.appendChild(healthImportCard);
     const targetsCard = card("Weekly targets", "Changes start the following Monday and carry forward. One-week changes return to prior targets; one-day guides are separate.");
     targetsCard.appendChild(messageNode("Next target change date: " + fmt(start, { weekday: "long", month: "long", day: "numeric" }) + "."));
     const targetsForm = form("weeklyTargetsForm", "");
@@ -1192,13 +1221,12 @@
     const current = state.logs[date] || { sessions: [] };
     const next = Object.assign({}, current);
     next.sessions = (current.sessions || []).slice();
-    ["food", "move", "steps"].forEach(function (key) {
+    ["food"].forEach(function (key) {
       const raw = String(f.elements[key].value).trim();
       if (!raw) delete next[key]; else next[key] = Number(raw);
     });
-    if (f.elements.noWorkout.checked && next.sessions.length) { notify("Remove the workout sessions before marking a no-workout day."); return; }
-    if (f.elements.noWorkout.checked) { next.noWorkout = true; next.exerciseLogged = true; next.sessions = []; }
-    else if (!next.sessions.length) { next.noWorkout = false; next.exerciseLogged = false; }
+    if (f.elements.noWorkout && f.elements.noWorkout.checked && next.sessions.length) { notify("Remove the workout sessions before marking a no-workout day."); return; }
+    if (f.elements.noWorkout && f.elements.noWorkout.checked) { next.noWorkout = true; next.exerciseLogged = true; next.sessions = []; }
     if (hasEntry(next)) { state.logs[date] = next; awardPoint(); }
     else delete state.logs[date];
     state.ui.dailySaveAt = Date.now();
@@ -1409,6 +1437,9 @@
     else if (action === "export-csv") downloadCSV();
     else if (action === "open-restore") document.getElementById("restoreFile").click();
     else if (action === "open-history-import") document.getElementById("historyImportFile").click();
+    else if (action === "open-apple-health-import") document.getElementById("appleHealthImportFile").click();
+    else if (action === "show-energy-day") { state.ui.energyDay=b.dataset.date; render(); }
+    else if (action === "close-energy-day") { state.ui.energyDay=null; render(); }
     else if (action === "disable-reminders") await disableReminder();
   });
   app.addEventListener("change", function (event) {
@@ -1422,6 +1453,7 @@
     else if (e.id === "overrideDate") state.ui.overrideDate = e.value || today();
     else if (e.id === "restoreFile" && e.files && e.files[0]) { restoreBackup(e.files[0]); return; }
     else if (e.id === "historyImportFile" && e.files && e.files[0]) { importWorkbookHistory(e.files[0]); return; }
+    else if (e.id === "appleHealthImportFile" && e.files && e.files[0]) { importAppleHealth(e.files[0]); e.value=""; return; }
     else return;
     save(); render();
   });
