@@ -218,7 +218,7 @@ th:first-child, td:first-child { text-align:left; }
 
 .daily-save-status { margin: 9px 0 0; color: var(--sage); font-size: 12px; font-weight: 650; }
 
-/* Version 10 calorie-balance calendar */
+/* Version 11 calorie-balance calendar */
 .deficit-calendar{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:7px;margin:14px 0 10px}
 .deficit-day{display:grid;justify-items:center;gap:4px;min-width:0;padding:10px 2px;border:1px solid #E7DCB7;border-radius:12px;background:#F7F3E5;color:var(--ink);cursor:pointer}
 .deficit-day .heart{font-size:25px;line-height:1.1;color:#A33D52}
@@ -231,3 +231,9 @@ th:first-child, td:first-child { text-align:left; }
 @media(max-width:440px){.deficit-calendar{gap:4px}.deficit-day{padding:8px 1px}.deficit-day .heart{font-size:22px}.deficit-day .deficit-value{font-size:9px}}
 
 .energy-source-summary{margin-top:12px;padding:12px;border-radius:11px;background:#F3F0E2}.energy-source-summary strong{font-size:14px}.energy-source-summary p{margin:5px 0 0}
+
+/* Version 11 review landing page and import feedback */
+.deficit-day.goal-met .heart{color:#D7193F}
+.deficit-day.has-data .heart{color:#8A8A8A}
+.deficit-day.no-data .heart{color:#D0D0D0}
+.import-status{margin:12px 0 0;padding:11px 13px;border:1px solid var(--border);border-radius:10px;background:#F7F8F5;color:var(--ink);font-size:13px;font-weight:650;overflow-wrap:anywhere}
