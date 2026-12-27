@@ -925,6 +925,14 @@
     const importRow=node("div","button-row");
     const importButton=button("Choose Apple Health JSON", "primary-button", "open-apple-health-import");
     const importFile=document.createElement("input");importFile.type="file";importFile.accept=".json,application/json";importFile.id="appleHealthImportFile";importFile.className="hidden";
+    // Bind directly to this exact file input. The More page is rebuilt by render(),
+    // so a document-level delegated handler can miss the selected control in some browsers.
+    importFile.addEventListener("change", function () {
+      const file = importFile.files && importFile.files[0];
+      if (!file) { importStatus = "File selection cancelled; no import was started."; render(); return; }
+      importFile.disabled = true;
+      importAppleHealth(file).finally(function () { importFile.value = ""; importFile.disabled = false; });
+    });
     importRow.append(importButton,importFile);healthImportCard.appendChild(importRow);
     healthImportCard.appendChild(node("p", "import-status" + (importStatus.startsWith("Import failed") ? " error" : importStatus.startsWith("Import complete") ? " success" : ""), importStatus));
     const ah=state.settings.appleHealthImport;
@@ -1513,7 +1521,7 @@
     else if (action === "export-csv") downloadCSV();
     else if (action === "open-restore") document.getElementById("restoreFile").click();
     else if (action === "open-history-import") document.getElementById("historyImportFile").click();
-    else if (action === "open-apple-health-import") document.getElementById("appleHealthImportFile").click();
+    else if (action === "open-apple-health-import") { const picker=document.getElementById("appleHealthImportFile"); if (picker) { picker.value=""; picker.click(); } else { importStatus="Import control unavailable. Reload the app and try again."; render(); } }
     else if (action === "show-energy-day") { state.ui.energyDay=b.dataset.date; render(); }
     else if (action === "close-energy-day") { state.ui.energyDay=null; render(); }
     else if (action === "disable-reminders") await disableReminder();
@@ -1532,20 +1540,7 @@
     else return;
     save(); render();
   });
-  // Keep the Apple Health file handler on document rather than the replaceable
-  // view container. This ensures the selected file is handled even when the
-  // More view is rebuilt while the native file picker is open.
-  document.addEventListener("change", function (event) {
-    const input = event.target;
-    if (!(input instanceof HTMLInputElement) || input.id !== "appleHealthImportFile") return;
-    const file = input.files && input.files[0];
-    if (!file) return;
-    input.disabled = true;
-    importAppleHealth(file).finally(function () {
-      input.value = "";
-      input.disabled = false;
-    });
-  });
+
 
   app.addEventListener("submit", async function (event) {
     const f = event.target;
